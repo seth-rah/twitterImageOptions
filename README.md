@@ -44,8 +44,9 @@ Download the files from the latest
 
 - **Chrome** (and Chromium browsers): unzip the Chrome zip (or use `dist/chrome`), then
   `chrome://extensions` → enable Developer mode → _Load unpacked_ → choose that folder.
-- **Firefox** (142+): `about:debugging#/runtime/this-firefox` → _Load Temporary Add-on_ → choose
-  `dist/firefox/manifest.json`.
+- **Firefox** (142+): open the `.xpi` from the latest release in Firefox and confirm. It's signed by
+  Mozilla and updates itself whenever a new release comes out. For a local build, use
+  `about:debugging#/runtime/this-firefox` → _Load Temporary Add-on_ → `dist/firefox/manifest.json`.
 - **Userscript**: with [Violentmonkey](https://violentmonkey.github.io/) (Firefox) or
   [Tampermonkey](https://www.tampermonkey.net/) (Chrome, where "Allow User Scripts" must be switched
   on for the extension) installed, open
@@ -120,8 +121,14 @@ aria-labels. If photos stop being detected:
 2. Tag that commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
 
 `.github/workflows/release.yml` then runs the full CI check. Only if it passes does it build the
-release files and publish a GitHub release with them attached and notes generated from the commits.
-A failing check, or a tag that doesn't match the `package.json` version, publishes nothing.
+release files, have Mozilla sign the Firefox add-on, and publish a GitHub release with the Chrome zip,
+the signed `.xpi`, the `updates.json` Firefox polls for updates, and the userscript. A failing check, a
+tag that doesn't match the `package.json` version, or a failed signing publishes nothing.
+
+Signing uses addons.mozilla.org API credentials stored as the repository secrets `AMO_JWT_ISSUER`
+and `AMO_JWT_SECRET` ([create them here](https://addons.mozilla.org/developers/addon/api/key/)).
+Mozilla signs each version number only once, so every release needs a new version. If Mozilla holds
+a submission for manual review, the job times out after 15 minutes; re-run it once it's approved.
 
 ## Credits
 

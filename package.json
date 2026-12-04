@@ -1,6 +1,6 @@
 {
   "name": "twitter-image-options",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "View, download and share original-size images on x.com. Chrome extension, Firefox extension and userscript.",
   "license": "MIT",
   "homepage": "https://github.com/seth-rah/twitterImageOptions",
@@ -16,7 +16,7 @@
     "package": "node build.mjs && web-ext build --source-dir dist/chrome --artifacts-dir artifacts --filename twitter-image-options-chrome-{version}.zip --overwrite-dest && web-ext build --source-dir dist/firefox --artifacts-dir artifacts --filename twitter-image-options-firefox-{version}.zip --overwrite-dest && node -e \"require('node:fs').copyFileSync('dist/twitter-image-options.user.js','artifacts/twitter-image-options.user.js')\"",
     "test": "vitest run",
     "fix": "biome check --write .",
-    "verify": "biome ci --error-on-warnings . && tsc --noEmit && vitest run --coverage && node build.mjs && web-ext lint --warnings-as-errors --source-dir dist/firefox",
+    "verify": "biome ci --error-on-warnings . && tsc --noEmit && vitest run --coverage && node build.mjs && web-ext lint --self-hosted --warnings-as-errors --source-dir dist/firefox",
     "prepare": "simple-git-hooks"
   },
   "simple-git-hooks": {

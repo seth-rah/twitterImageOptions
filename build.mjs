@@ -17,6 +17,8 @@ const NAME = "Twitter Image Options";
 const USERSCRIPT_FILE = "twitter-image-options.user.js";
 // Userscript managers poll this and update when @version goes up; release.yml uploads the file.
 const USERSCRIPT_UPDATE_URL = `${pkg.homepage}/releases/latest/download/${USERSCRIPT_FILE}`;
+// Firefox polls this for signed updates; release.yml publishes it next to each signed .xpi.
+const FIREFOX_UPDATE_URL = `${pkg.homepage}/releases/latest/download/updates.json`;
 const SITES = ["https://x.com/*", "https://twitter.com/*"];
 
 const shared = {
@@ -50,6 +52,7 @@ function manifest(browser) {
             gecko: {
               id: "twitter-image-options@extension",
               strict_min_version: "142.0",
+              update_url: FIREFOX_UPDATE_URL,
               data_collection_permissions: { required: ["none"] },
             },
           },

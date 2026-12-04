@@ -36,6 +36,33 @@ jobs:
 
       - run: npm run package
 
+      # Regular Firefox only installs add-ons signed by Mozilla. Unlisted signing is automated
+      # and leaves hosting (and updates, via the manifest's update_url) to these releases.
+      - name: Sign the Firefox add-on
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: >
+          npx web-ext sign
+          --channel unlisted
+          --source-dir dist/firefox
+          --artifacts-dir signed
+          --approval-timeout 900000
+
+      - name: Replace the unsigned Firefox zip with the signed add-on and its update manifest
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          xpi="twitter-image-options-firefox-${version}.xpi"
+          mv signed/*.xpi "artifacts/${xpi}"
+          rm "artifacts/twitter-image-options-firefox-${version}.zip"
+          node -e '
+            const [id, version, link] = process.argv.slice(1);
+            const updates = { addons: { [id]: { updates: [{ version, update_link: link }] } } };
+            require("node:fs").writeFileSync("artifacts/updates.json", JSON.stringify(updates, null, 2));
+          ' "$(node -p "require('./dist/firefox/manifest.json').browser_specific_settings.gecko.id")" \
+            "${version}" \
+            "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${xpi}"
+
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
