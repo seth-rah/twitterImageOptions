@@ -164,3 +164,16 @@ export function inlineScriptsIn(node: Node): Element[] {
   const own = element.nodeName === "SCRIPT" && !element.hasAttribute("src") ? [element] : [];
   return [...own, ...element.querySelectorAll("script:not([src])")];
 }
+
+/** Photos shown in posts (timelines and post pages). */
+export function timelinePhotoImages(root: ParentNode): HTMLImageElement[] {
+  return [...root.querySelectorAll<HTMLImageElement>(`article ${MEDIA_IMG}`)];
+}
+
+/** Photos shown in Media tab tiles: inside a photo link that isn't part of a rendered post. */
+export function gridTileImages(root: ParentNode): HTMLImageElement[] {
+  return [...root.querySelectorAll<HTMLImageElement>(MEDIA_IMG)].filter((img) => {
+    const link = img.closest('a[href*="/photo/"]');
+    return link !== null && PHOTO_PATH.test(linkPath(link)) && !link.closest("article");
+  });
+}

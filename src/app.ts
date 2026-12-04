@@ -2,6 +2,7 @@ import {
   findPost,
   findTweet,
   gridPhotoFrom,
+  gridTileImages,
   isMediaTab,
   isPostPage,
   MEDIA_IMG,
@@ -12,6 +13,7 @@ import {
   photosToShow,
   type Tweet,
   type TweetPhoto,
+  timelinePhotoImages,
   tweetText,
 } from "./dom";
 import { type ArchivePost, saveArchive, saveMedia, savePhotos } from "./download";
@@ -64,9 +66,12 @@ function navigateInPage(path: string): void {
 
 export async function start(platform: Platform): Promise<App> {
   let settings: Settings = { ...DEFAULT_SETTINGS };
-  let hoveredArticle: Element | null = null;
+  /** The element under the pointer, outside our own UI. */
+  let hovered: Element | null = null;
   let contextTarget: Element | null = null;
   let closeViewer: (() => void) | null = null;
+  /** The post whose photos the open viewer shows. */
+  let viewerPost: ArchivePost | null = null;
 
   const toolbar = createToolbar({
     open: (tweet, photos) =>
@@ -88,8 +93,12 @@ export async function start(platform: Platform): Promise<App> {
     }
     toolbar.hide();
     closeViewer?.();
+    viewerPost = post;
     closeViewer = openViewer({
       post,
+      onClose: () => {
+        viewerPost = null;
+      },
       photos,
       startIndex,
       fit: settings.viewerFit,
@@ -139,8 +148,8 @@ export async function start(platform: Platform): Promise<App> {
 
   function onPointerOver(event: PointerEvent): void {
     if (event.composedPath().includes(toolbar.host)) return;
-    hoveredArticle = event.target instanceof Element ? event.target.closest("article") : null;
-    const tweet = settings.enabled && settings.showToolbar ? findTweet(hoveredArticle) : null;
+    hovered = event.target instanceof Element ? event.target : null;
+    const tweet = settings.enabled && settings.showToolbar ? findTweet(hovered) : null;
     if (tweet) toolbar.showFor(tweet, photosFor(tweet));
     else toolbar.hide();
   }
@@ -193,18 +202,24 @@ export async function start(platform: Platform): Promise<App> {
     if (!settings.enabled || event.key !== "v") return;
     if (event.ctrlKey || event.metaKey || event.altKey || isEditable(document.activeElement))
       return;
-    const tweet = findTweet(document.activeElement) ?? findTweet(hoveredArticle);
+    const tweet = findTweet(document.activeElement) ?? findTweet(hovered);
     if (!tweet) return;
     event.preventDefault();
     openPhotos(postOf(tweet), photosFor(tweet).map(viewerPhoto), 0, settings.clickAction);
   }
 
-  /** Ctrl+C with nothing selected copies the link of the focused or hovered post. */
+  /** Ctrl+C with nothing selected copies the link of the viewed, focused or hovered post (or tile). */
   function onCopy(event: ClipboardEvent): void {
     if (!settings.shareEnabled || !event.clipboardData) return;
     if (isEditable(document.activeElement) || document.getSelection()?.toString()) return;
 
-    const post: Post | null = findPost(document.activeElement) ?? findPost(hoveredArticle);
+    // x.com keeps pointer events over a post's text from reaching the page, so the browser is
+    // asked what's under the pointer now; the last hover event seen covers our own UI.
+    const underPointer = [...document.querySelectorAll(":hover")].at(-1) ?? null;
+    const postAt = (element: Element | null): Post | null =>
+      findPost(element) ?? (isMediaTab(location.pathname) ? gridPhotoFrom(element) : null);
+    const post =
+      viewerPost ?? postAt(document.activeElement) ?? postAt(underPointer) ?? postAt(hovered);
     const url = post
       ? `https://x.com/${post.user}/status/${post.tweetId}`
       : isPostPage(location.pathname)
@@ -232,14 +247,23 @@ export async function start(platform: Platform): Promise<App> {
     if (media) saveMedia(media, `${media.id}.${media.format}`).catch(reportFailure);
   }
 
-  const timelineSwap = createTimelineSwap();
+  const originalsSwap = createOriginalsSwap();
 
   let stopped = false;
   function apply(next: Settings): void {
     if (stopped) return;
     settings = next;
     if (!settings.enabled || !settings.showToolbar) toolbar.hide();
-    timelineSwap.toggle(settings.enabled && settings.swapTimelineImages);
+    const timeline = settings.enabled && settings.swapTimelineImages;
+    const tiles = settings.enabled && settings.mediaTabEnabled && settings.mediaTabOriginals;
+    originalsSwap.toggle(
+      timeline || tiles
+        ? () => [
+            ...(timeline ? timelinePhotoImages(document) : []),
+            ...(tiles && isMediaTab(location.pathname) ? gridTileImages(document) : []),
+          ]
+        : null,
+    );
   }
 
   document.addEventListener("pointerover", onPointerOver, { passive: true });
@@ -258,7 +282,7 @@ export async function start(platform: Platform): Promise<App> {
     window.removeEventListener("keydown", onKeyDown);
     document.removeEventListener("copy", onCopy, true);
     document.removeEventListener("contextmenu", onContextMenu, true);
-    timelineSwap.toggle(false);
+    originalsSwap.toggle(null);
     toolbar.host.remove();
     closeViewer?.();
   }
@@ -267,14 +291,15 @@ export async function start(platform: Platform): Promise<App> {
 }
 
 /**
- * Replaces timeline photos with their originals. Re-checks on every DOM or src change, so it
- * also undoes x.com swapping a smaller size back in.
+ * Replaces the photos `toggle` is given (timeline posts, Media tab tiles) with their originals.
+ * Re-checks on every DOM or src change, so it also undoes x.com swapping a smaller size back in.
  */
-function createTimelineSwap(): { toggle(on: boolean): void } {
+function createOriginalsSwap(): { toggle(images: (() => HTMLImageElement[]) | null): void } {
   let scheduled = false;
+  let images: () => HTMLImageElement[] = () => [];
   const swapAll = () => {
     scheduled = false;
-    for (const img of document.querySelectorAll<HTMLImageElement>(`article ${MEDIA_IMG}`)) {
+    for (const img of images()) {
       const media = parseMediaUrl(img.src);
       if (!media) continue;
       const url = originalUrl(media);
@@ -291,9 +316,10 @@ function createTimelineSwap(): { toggle(on: boolean): void } {
   });
 
   return {
-    toggle(on) {
+    toggle(next) {
       observer.disconnect();
-      if (!on) return;
+      if (!next) return;
+      images = next;
       observer.observe(document, {
         childList: true,
         subtree: true,

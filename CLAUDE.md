@@ -6,7 +6,7 @@
 ## Invariants
 
 - x.com selectors live only in `src/dom.ts`, built on `<article>`, status/photo link hrefs and `pbs.twimg.com/media` image URLs. Never use class names, `data-testid` or aria-labels (they change or are translated).
-- Never modify x.com's DOM. All UI lives in shadow roots created by `createShadowHost`. The one exception is the `swapTimelineImages` setting (on by default).
+- Never modify x.com's DOM. All UI lives in shadow roots created by `createShadowHost`. The exceptions are the `swapTimelineImages` and `mediaTabOriginals` settings (both on by default), which swap photo `src`s to originals.
 - Shared `src/*.ts` modules never touch `chrome.*` or `GM_*` (a Biome rule enforces it). Platform behaviour reaches them through `Platform` / `SettingsStore`.
 - Copied-link rewriting and API-response reading must run in the page's JS world (`src/extension/main-world.ts`, `unsafeWindow` in the userscript), because they wrap x.com's own `navigator.clipboard.writeText`, `fetch` and `XMLHttpRequest`.
 - Test fixtures come from public profiles only. The Media tab (sign-in only) is captured with the grid-only snippet in README → When x.com changes.

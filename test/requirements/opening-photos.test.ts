@@ -121,20 +121,20 @@ describe("Opening photos at original size", () => {
     expect(queryByRole("dialog")).toBeNull();
   });
 
-  it("opens fitted to the window height by default, and the fit can be changed", async () => {
+  it("opens fitted to the window by default, and the fit can be changed", async () => {
     await openTimeline();
     click(photo(POSTS.galaxy.id, 1));
     const dialog = within(getByRole("dialog"));
 
-    expect(dialog.text()).toContain("Fit height");
-    press("f");
     expect(dialog.text()).toContain("Fit window");
+    press("f");
+    expect(dialog.text()).toContain("Fit height");
     click(getByRole("button", /^Change fit/));
     expect(dialog.text()).toContain("Fit width");
     press("f");
     expect(dialog.text()).toContain("Full size");
     press("f");
-    expect(dialog.text()).toContain("Fit height");
+    expect(dialog.text()).toContain("Fit window");
   });
 
   it("opens in the preferred fit when one is set", async () => {

@@ -1,4 +1,4 @@
-export const FIT_MODES = ["fit-height", "fit-window", "fit-width", "full"] as const;
+export const FIT_MODES = ["fit-window", "fit-height", "fit-width", "full"] as const;
 export type FitMode = (typeof FIT_MODES)[number];
 
 export const FIT_LABELS: Record<FitMode, string> = {
@@ -31,6 +31,7 @@ export interface Settings {
   swapTimelineImages: boolean;
   mediaTabEnabled: boolean;
   mediaTabView: MediaTabView;
+  mediaTabOriginals: boolean;
   viewerFit: FitMode;
   shareEnabled: boolean;
   shareDomain: string;
@@ -48,7 +49,8 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   swapTimelineImages: true,
   mediaTabEnabled: true,
   mediaTabView: "videos",
-  viewerFit: "fit-height",
+  mediaTabOriginals: true,
+  viewerFit: "fit-window",
   shareEnabled: true,
   shareDomain: "fixupx.com",
   shareRemoveParams: true,

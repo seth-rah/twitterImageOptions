@@ -17,15 +17,17 @@ today's x.com, with the link rewriting of
   full size. **Open post** (`p`) goes to the post; Ctrl/⌘/middle-click opens it in a new tab.
 - **Downloads** are named `{user}-{postId}-img{n}.{ext}`. The ZIP adds a `.url` shortcut to the post
   and a `.txt` with its link, author, time and text, all dated to the post's time.
-- **Share links**: Share → Copy link (or Ctrl+C with nothing selected while a post is focused or
-  hovered) copies `https://fixupx.com/…` instead of `https://x.com/…?s=20`. The domain is configurable,
-  with presets for fixupx.com, fxtwitter.com, vxtwitter.com and fixvx.com.
+- **Share links**: Share → Copy link (or Ctrl+C with nothing selected while a post or Media tab tile is
+  focused or hovered, or its photos are open in the viewer) copies `https://fixupx.com/…` instead of
+  `https://x.com/…?s=20`. The domain is configurable, with presets for fixupx.com, fxtwitter.com,
+  vxtwitter.com and fixvx.com.
 - **Profile Media tab** (on by default; "Work on profile Media tabs" switches it off): a tile
   shows only a post's first photo, but the data Twitter's page loaded the grid with holds the
   whole post (the first screen arrives inside the page, later ones as API responses), so one click
   opens all its photos without a request of its own. For a post the page
   hasn't loaded it asks the public embed API (cdn.syndication.twimg.com, hence that permission),
-  which serves public, non-sensitive posts only.
+  which serves public, non-sensitive posts only. Tiles show original photos too ("Load originals in
+  Media tab tiles", on by default; switch it off to save data).
 - **Default Media tab view**: switching to a profile's Media tab can open Photos or Livestreams
   instead of x.com's Videos ("Media tab opens on"). On the tab, its own Videos link still works.
 - Everything is shown and downloaded at the highest quality available (`name=orig`, in the photo's
@@ -41,10 +43,11 @@ today's x.com, with the link rewriting of
 | Timeline | `v`               | Open the focused (j/k) or hovered post's photos |
 | Viewer   | `←` `→` / `k` `j` | Jump to previous / next photo                   |
 | Viewer   | `↑` `↓` / Space   | Scroll                                          |
-| Viewer   | `f`               | Cycle fit: height → window → width → full size  |
+| Viewer   | `f`               | Cycle fit: window → height → width → full size  |
 | Viewer   | `b`               | Toggle dark / light backdrop                    |
 | Viewer   | `d` / `z`         | Download photo / download ZIP                   |
 | Viewer   | `p`               | Open the post                                   |
+| Viewer   | `Ctrl+C`          | Copy the post's share link                      |
 | Viewer   | `Esc`             | Close                                           |
 
 ## Install

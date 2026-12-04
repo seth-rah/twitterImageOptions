@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { installClipboardRewrite } from "../../src/clipboard-hook";
 import { DEFAULT_SETTINGS, type ShareSettings } from "../../src/settings";
 import { fakePageWindow } from "../support/outside-world";
-import { openTimeline, POSTS, post } from "../support/timeline";
-import { copy, hover, select } from "../support/user";
+import { openTimeline, POSTS, photo, post } from "../support/timeline";
+import { click, copy, hover, press, restPointerOn, select } from "../support/user";
 
 /** x.com's own "Copy link" and native share, as they behave with the rewrite installed. */
 function xcomShareMenu(preferences: Partial<ShareSettings> = {}) {
@@ -127,6 +127,15 @@ describe("Ctrl+C with nothing selected copies the post's link", () => {
     expect(copy()).toBe(`https://fixupx.com/SpaceX/status/${POSTS.launch.id}`);
   });
 
+  it("copies the link of the post whose text is under the pointer, though x.com hides that hover from the page", async () => {
+    await openTimeline();
+    hover(post(POSTS.galaxy.id));
+
+    restPointerOn(post(POSTS.launch.id).querySelector("[lang]") as Element);
+
+    expect(copy()).toBe(`https://fixupx.com/SpaceX/status/${POSTS.launch.id}`);
+  });
+
   it("copies the link of the post focused with j/k", async () => {
     await openTimeline();
     const focused = post(POSTS.galaxy.id);
@@ -140,6 +149,22 @@ describe("Ctrl+C with nothing selected copies the post's link", () => {
     await openTimeline({ path: "/NASA/status/2128238571848884457?s=20" });
 
     expect(copy()).toBe("https://fixupx.com/NASA/status/2128238571848884457");
+  });
+
+  it("copies the viewed post's link while its photos are open in the viewer", async () => {
+    await openTimeline();
+    hover(post(POSTS.galaxy.id));
+    click(photo(POSTS.launch.id, 1));
+
+    expect(copy()).toBe(`https://fixupx.com/SpaceX/status/${POSTS.launch.id}`);
+  });
+
+  it("stops copying the viewed post's link once the viewer is closed", async () => {
+    await openTimeline();
+    click(photo(POSTS.launch.id, 1));
+    press("Escape");
+
+    expect(copy()).toBeNull();
   });
 
   it("copies selected text as usual", async () => {

@@ -1,7 +1,24 @@
 /** What a user does on the page, expressed as the browser events it produces. */
 
+import { vi } from "vitest";
+
 export function hover(element: Element): void {
   element.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, composed: true }));
+}
+
+/**
+ * The pointer resting on `element` as the browser knows it, while the page itself is never told:
+ * x.com keeps pointer events over a post's text from reaching other listeners.
+ */
+export function restPointerOn(element: Element): void {
+  const hoveredChain: Element[] = [];
+  for (let node: Element | null = element; node; node = node.parentElement)
+    hoveredChain.unshift(node);
+  const querySelectorAll = document.querySelectorAll.bind(document);
+  vi.spyOn(document, "querySelectorAll").mockImplementation(((selector: string) =>
+    selector === ":hover"
+      ? hoveredChain
+      : querySelectorAll(selector)) as typeof document.querySelectorAll);
 }
 
 export function click(element: Element, modifiers: Partial<MouseEventInit> = {}): void {
