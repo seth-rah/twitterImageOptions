@@ -11,7 +11,7 @@ import {
   watchXcom,
   watchXcomRouter,
 } from "../support/timeline";
-import { click } from "../support/user";
+import { click, copy, hover, nextFrame } from "../support/user";
 
 const GRID_REQUEST =
   "https://x.com/i/api/graphql/J4G_BfVy6LhnVaGEhbFVEw/UserPhotoTimeline?variables=%7B%7D";
@@ -294,6 +294,14 @@ describe("Profile Media tab", () => {
     expect(getByRole("status", "Couldn't load the rest of this post")).toBeTruthy();
   });
 
+  it("Ctrl+C with nothing selected copies the share link of the tile under the pointer", async () => {
+    await openMediaTab();
+
+    hover(tile(TILES.heart.id));
+
+    expect(copy()).toBe(`https://fixupx.com/NASA/status/${TILES.heart.id}`);
+  });
+
   it("leaves ctrl-clicks on tiles to x.com", async () => {
     const { twitter } = await openMediaTab();
     await twitter.receive(GRID_REQUEST, photoTimeline([HEART]));
@@ -371,5 +379,40 @@ describe("Default Media tab view", () => {
 
     expect(router.rendered).toEqual([]);
     expect(xcom.clicks).toBe(1);
+  });
+});
+
+/** Page changes are noticed, then applied on the following frame. */
+async function repainted(): Promise<void> {
+  await nextFrame();
+  await nextFrame();
+}
+
+describe("Media tab tile originals", () => {
+  it("tiles show original photos by default", async () => {
+    await openMediaTab();
+
+    await repainted();
+
+    expect(tile(TILES.heart.id).src).toBe(TILES.heart.originals[0]);
+    expect(tile(TILES.heart.id).srcset).toBe("");
+  });
+
+  it("tiles keep x.com's previews when Media tab originals are switched off", async () => {
+    await openMediaTab({ settings: { mediaTabOriginals: false } });
+    const before = tile(TILES.heart.id).src;
+
+    await repainted();
+
+    expect(tile(TILES.heart.id).src).toBe(before);
+    expect(before).not.toBe(TILES.heart.originals[0]);
+  });
+
+  it("tile originals follow their own switch, not the timeline's", async () => {
+    await openMediaTab({ settings: { swapTimelineImages: false } });
+
+    await repainted();
+
+    expect(tile(TILES.heart.id).src).toBe(TILES.heart.originals[0]);
   });
 });

@@ -19,6 +19,8 @@ export interface ViewerOptions {
   openTab(url: string): void;
   /** Opens the post itself, in this tab or a new background one. */
   openPost(newTab: boolean): void;
+  /** Called once the viewer has closed, however it was closed. */
+  onClose(): void;
 }
 
 const IDLE_AFTER_MS = 2000;
@@ -195,7 +197,7 @@ export function openViewer(options: ViewerOptions): () => void {
   }
 
   function cycleFit(): void {
-    state.fit = FIT_MODES[(FIT_MODES.indexOf(state.fit) + 1) % FIT_MODES.length] ?? "fit-height";
+    state.fit = FIT_MODES[(FIT_MODES.indexOf(state.fit) + 1) % FIT_MODES.length] ?? "fit-window";
     applyFit();
   }
 
@@ -270,6 +272,7 @@ export function openViewer(options: ViewerOptions): () => void {
     clearTimeout(idleTimer);
     document.documentElement.style.overflow = previousOverflow;
     host.remove();
+    options.onClose();
   }
 
   markCurrent(state.index);

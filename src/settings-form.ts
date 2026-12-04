@@ -26,6 +26,8 @@ interface FieldBase {
   label: string;
   hint?: string;
   section: SettingsSection;
+  /** The switch this is a sub-option of: indented, and disabled while that switch is off. */
+  under?: keyof Settings;
 }
 
 export type SettingsField =
@@ -84,6 +86,14 @@ export const SETTINGS_FIELDS: readonly SettingsField[] = [
     kind: "switch",
   },
   {
+    key: "mediaTabOriginals",
+    label: "Load originals in Media tab tiles",
+    hint: "Sharper, but uses much more data.",
+    section: "Images",
+    kind: "switch",
+    under: "mediaTabEnabled",
+  },
+  {
     key: "mediaTabView",
     label: "Media tab opens on",
     hint: "When you switch to a profile's Media tab.",
@@ -131,6 +141,8 @@ const FORM_CSS = `
 .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; }
 .row + .row { border-top: 1px solid var(--tio-border); }
 .row.stacked { flex-direction: column; align-items: stretch; gap: 8px; }
+.row.sub { padding-left: 20px; }
+.switch:disabled { opacity: 0.45; cursor: default; }
 .text { display: grid; gap: 2px; }
 .hint { color: var(--tio-muted); font-weight: 400; font-size: 12px; }
 .switch {
@@ -231,10 +243,12 @@ export function renderSettingsForm(
     const id = `tio-${field.key}`;
     const input = h("input", { type: "checkbox", role: "switch", class: "switch", id });
     input.addEventListener("change", () => save({ [field.key]: input.checked }));
+    const { under } = field;
     refreshers.push((settings) => {
       input.checked = settings[field.key] === true;
+      input.disabled = under !== undefined && settings[under] !== true;
     });
-    return h("div", { class: "row" }, labelText(field, id), input);
+    return h("div", { class: under ? "row sub" : "row" }, labelText(field, id), input);
   }
 
   function segmentedRow(field: Extract<SettingsField, { kind: "segmented" }>): HTMLElement {

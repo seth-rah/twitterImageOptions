@@ -38,19 +38,26 @@ describe("Settings", () => {
   it("shows every preference with its current value", async () => {
     await openSettings();
 
-    expect(queryAllByRole("switch")).toHaveLength(8);
+    expect(queryAllByRole("switch")).toHaveLength(9);
     expect(switchFor("Enable image tools").checked).toBe(true);
     expect(switchFor("Show toolbar on hover").checked).toBe(true);
     expect(switchFor("Clicking a photo opens the original").checked).toBe(true);
     expect(switchFor("Include photos from quoted posts").checked).toBe(true);
     expect(switchFor("Load originals in the timeline").checked).toBe(true);
     expect(switchFor("Work on profile Media tabs").checked).toBe(true);
+    expect(switchFor("Load originals in Media tab tiles").checked).toBe(true);
     expect(switchFor("Rewrite copied post links").checked).toBe(true);
     expect(switchFor("Remove tracking parameters").checked).toBe(true);
     expect(choice("Open originals in", "Viewer").checked).toBe(true);
-    expect(choice("Viewer fit", "Fit height").checked).toBe(true);
+    expect(choice("Viewer fit", "Fit window").checked).toBe(true);
     expect(choice("Media tab opens on", "Videos").checked).toBe(true);
     expect((getByRole("textbox", "Domain") as HTMLInputElement).value).toBe("fixupx.com");
+  });
+
+  it("a sub-option can't be changed while the switch it belongs to is off", async () => {
+    await openSettings({ mediaTabEnabled: false });
+
+    expect(switchFor("Load originals in Media tab tiles").disabled).toBe(true);
   });
 
   it("saves a switched preference straight away and confirms it", async () => {
