@@ -150,19 +150,23 @@ handle, avatar or cookie of yours) before saving it to `test/fixtures/`:
 
 ### Releasing
 
-1. Set the new version in `package.json` (it flows into both manifests and the userscript header)
-   and commit it to `main`.
-2. Tag that commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
+A repository ruleset lets a commit onto `main` only once the CI check (`verify`, run on every push
+to a pull request) has passed on it, with the branch up to date with `main`.
 
-`.github/workflows/release.yml` then runs the full CI check. Only if it passes does it build the
-release files, have Mozilla sign the Firefox add-on, and publish a GitHub release with the Chrome zip,
-the signed `.xpi`, the `updates.json` Firefox polls for updates, and the userscript. A failing check, a
-tag that doesn't match the `package.json` version, or a failed signing publishes nothing.
+Merging a pull request releases it. `.github/workflows/release.yml` takes the latest release's version
+and raises it: the major version if the pull request has a `major` label, otherwise the minor one. It
+sets that version in `package.json` for the build only (it flows into both manifests and the
+userscript header; the copy in the repository isn't kept current), runs the full CI check, builds the
+release files, has Mozilla sign the Firefox add-on, and publishes a GitHub release, tagged on the
+merged commit, with the Chrome zip, the signed `.xpi`, the `updates.json` Firefox polls for updates,
+and the userscript. A failing step publishes nothing. To release `main` without a pull request, run
+the workflow by hand (Actions → Release → Run workflow) and pick the version part to raise.
 
 Signing uses addons.mozilla.org API credentials stored as the repository secrets `AMO_JWT_ISSUER`
 and `AMO_JWT_SECRET` ([create them here](https://addons.mozilla.org/developers/addon/api/key/)).
 Mozilla signs each version number only once, so every release needs a new version. If Mozilla holds
-a submission for manual review, the job times out after 15 minutes; re-run it once it's approved.
+a submission for manual review, the release job times out after 15 minutes; re-run it once it's
+approved (the version stays the same until a release is published).
 
 ## Credits
 

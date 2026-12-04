@@ -1,39 +1,59 @@
 name: Release
 
-# Push a tag matching the package.json version (e.g. v0.2.0) to publish a release.
+# Every pull request merged into main is released: a "major" label raises the major version,
+# anything else the minor one. Run it by hand (Actions → Release → Run workflow) to release main
+# as it is. The version comes from the latest release and only lives in the release's tag and
+# files: main is protected (checks must pass to merge), so nothing is committed back to it.
 on:
-  push:
-    tags: ["v*"]
+  pull_request:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version part to raise
+        type: choice
+        options: [minor, major]
+        default: minor
 
 permissions:
   contents: read
 
-jobs:
-  verify:
-    uses: ./.github/workflows/ci.yml
+# One release at a time, each raising the version the previous one published.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
+jobs:
   release:
     name: release
-    needs: verify
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || 'main' }}
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
 
-      - name: Check the tag matches package.json
+      # The tag is only created when the release is published, so re-running a failed run
+      # (say, a Mozilla signing timeout) releases the same version again.
+      - name: Set the new version
+        env:
+          BUMP: ${{ inputs.bump || (contains(github.event.pull_request.labels.*.name, 'major') && 'major' || 'minor') }}
         run: |
-          version="$(node -p "require('./package.json').version")"
-          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version ${version}"
-            exit 1
-          fi
+          latest="$(gh release view --json tagName --jq .tagName)"
+          npm version "${latest#v}" --no-git-tag-version --allow-same-version
+          echo "TAG=$(npm version "${BUMP}" --no-git-tag-version)" >> "$GITHUB_ENV"
 
+      - run: npm ci
+      - run: npm run verify
       - run: npm run package
 
       # Regular Firefox only installs add-ons signed by Mozilla. Unlisted signing is automated
@@ -51,7 +71,7 @@ jobs:
 
       - name: Replace the unsigned Firefox zip with the signed add-on and its update manifest
         run: |
-          version="$(node -p "require('./package.json').version")"
+          version="${TAG#v}"
           xpi="twitter-image-options-firefox-${version}.xpi"
           mv signed/*.xpi "artifacts/${xpi}"
           rm "artifacts/twitter-image-options-firefox-${version}.zip"
@@ -61,13 +81,11 @@ jobs:
             require("node:fs").writeFileSync("artifacts/updates.json", JSON.stringify(updates, null, 2));
           ' "$(node -p "require('./dist/firefox/manifest.json').browser_specific_settings.gecko.id")" \
             "${version}" \
-            "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${xpi}"
+            "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${TAG}/${xpi}"
 
       - name: Publish the GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "${GITHUB_REF_NAME}" artifacts/*
-          --title "${GITHUB_REF_NAME}"
+          gh release create "${TAG}" artifacts/*
+          --target "$(git rev-parse HEAD)"
+          --title "${TAG}"
           --generate-notes
-          --verify-tag
