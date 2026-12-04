@@ -49,6 +49,7 @@ describe("Settings", () => {
     expect(switchFor("Remove tracking parameters").checked).toBe(true);
     expect(choice("Open originals in", "Viewer").checked).toBe(true);
     expect(choice("Viewer fit", "Fit height").checked).toBe(true);
+    expect(choice("Media tab opens on", "Videos").checked).toBe(true);
     expect((getByRole("textbox", "Domain") as HTMLInputElement).value).toBe("fixupx.com");
   });
 
@@ -66,9 +67,14 @@ describe("Settings", () => {
 
     click(choice("Viewer fit", "Full size"));
     click(choice("Open originals in", "New tabs"));
+    click(choice("Media tab opens on", "Photos"));
 
     await vi.waitFor(() =>
-      expect(store.current).toMatchObject({ viewerFit: "full", clickAction: "tabs" }),
+      expect(store.current).toMatchObject({
+        viewerFit: "full",
+        clickAction: "tabs",
+        mediaTabView: "photos",
+      }),
     );
   });
 

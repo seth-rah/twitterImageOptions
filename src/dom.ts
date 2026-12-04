@@ -11,11 +11,13 @@
  *   - <img src="https://pbs.twimg.com/media/..."> for the photo itself
  * Videos have no /photo/ link, and quoted posts' photos carry the quoted post's id.
  * A profile's Media tab is a grid of the same /photo/{n} links (one tile per post, showing its
- * first photo) outside any <article>; the post's other photos aren't in the page.
+ * first photo) outside any <article>; the post's other photos aren't in the page. The newer
+ * frontend sends the first screen's data in self-removing inline <script>s.
  * Class names, test ids and aria-labels are deliberately never used: they change often and
  * aria-labels are translated.
  */
 import { type MediaRef, parseMediaUrl } from "./media";
+import type { MediaTabView } from "./settings";
 
 const STATUS_PATH = /^\/([^/]+)\/status\/(\d+)$/;
 const PHOTO_PATH = /^\/([^/]+)\/status\/(\d+)\/photo\/(\d+)$/;
@@ -124,8 +126,41 @@ export function isMediaTab(path: string): boolean {
   return MEDIA_TAB_PATH.test(path);
 }
 
+/** The query x.com uses for each view of a profile's Media tab. */
+const MEDIA_TAB_QUERIES: Record<MediaTabView, string> = {
+  videos: "",
+  photos: "?filter=photo",
+  live: "?filter=live",
+};
+
+/** The path of a Media tab link under `target` that opens the tab's own default view. */
+export function mediaTabLinkFrom(target: EventTarget | null): string | null {
+  if (!(target instanceof Element)) return null;
+  const href = target.closest("a[href]")?.getAttribute("href");
+  if (!href) return null;
+  const url = new URL(href, "https://x.com");
+  return url.origin === "https://x.com" && !url.search && isMediaTab(url.pathname)
+    ? url.pathname
+    : null;
+}
+
+export function mediaTabViewPath(mediaTabPath: string, view: MediaTabView): string {
+  return mediaTabPath + MEDIA_TAB_QUERIES[view];
+}
+
 /** A Media tab tile under `target`: a photo link that isn't part of a rendered post. */
 export function gridPhotoFrom(target: EventTarget | null): TweetPhoto | null {
   const link = photoLinkFrom(target);
   return link && !link.closest("article") ? readPhoto(link) : null;
+}
+
+/**
+ * Inline scripts at or under `node`: where the newer frontend puts the first screen's data.
+ * Checks nodeType, not instanceof: Firefox userscripts see page nodes from another JS world.
+ */
+export function inlineScriptsIn(node: Node): Element[] {
+  if (node.nodeType !== Node.ELEMENT_NODE) return [];
+  const element = node as Element;
+  const own = element.nodeName === "SCRIPT" && !element.hasAttribute("src") ? [element] : [];
+  return [...own, ...element.querySelectorAll("script:not([src])")];
 }

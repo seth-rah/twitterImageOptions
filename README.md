@@ -26,6 +26,8 @@ today's x.com, with the link rewriting of
   opens all its photos without a request of its own. For a post the page
   hasn't loaded it asks the public embed API (cdn.syndication.twimg.com, hence that permission),
   which serves public, non-sensitive posts only.
+- **Default Media tab view**: switching to a profile's Media tab can open Photos or Livestreams
+  instead of x.com's Videos ("Media tab opens on"). On the tab, its own Videos link still works.
 - Everything is shown and downloaded at the highest quality available (`name=orig`, in the photo's
   own format).
 - Photos from quoted posts can be included or left out.
@@ -144,7 +146,7 @@ handle, avatar or cookie of yours) before saving it to `test/fixtures/`:
 })();
 ```
 
-The `embed-{id}.json` fixtures are the public embed API's answers for tiles in that grid.
+`embed-{id}.json` is the public embed API's answer for a tile in that grid.
 
 ### Releasing
 

@@ -11,5 +11,5 @@
 - Copied-link rewriting and API-response reading must run in the page's JS world (`src/extension/main-world.ts`, `unsafeWindow` in the userscript), because they wrap x.com's own `navigator.clipboard.writeText`, `fetch` and `XMLHttpRequest`.
 - Test fixtures come from public profiles only. The Media tab (sign-in only) is captured with the grid-only snippet in README → When x.com changes.
 - Twitter's API is never called by this project: its data is read as the page receives it (`src/response-capture.ts`: API responses, plus the first screen's responses that the newer site sends inside the page in self-removing inline scripts) and parsed only in `src/post-data.ts`, which also owns the public embed API fallback.
-- Every media view or download uses the highest quality available: photos via `originalUrl` (`name=orig`, own format), videos via the highest-bitrate MP4.
+- Every media view or download uses the highest quality available: photos via `originalUrl` (`name=orig`, own format).
 - Tests describe requirements and go through the user-facing seams in `test/support/`; never assert on internal modules. Verify downloads and ZIPs there (saved files are captured), not by triggering browser downloads.

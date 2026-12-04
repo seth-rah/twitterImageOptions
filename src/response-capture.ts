@@ -1,3 +1,5 @@
+import { inlineScriptsIn } from "./dom";
+
 type ExportFunction = <T extends (...args: never[]) => unknown>(fn: T, target: object) => T;
 
 /** Twitter's own API calls: the grid, timelines and post pages all load through GraphQL. */
@@ -51,6 +53,22 @@ export function installResponseCapture(
   }
 }
 
+/** The extension's page-world script hands response bodies to its content script in this event. */
+const RELAY_EVENT = "tio-api-response";
+
+/** Page-world side of the extension's bridge: an `onResponse` that relays each body. */
+export function relayResponses(root: Document): (body: string) => void {
+  return (body) => root.dispatchEvent(new CustomEvent(RELAY_EVENT, { detail: body }));
+}
+
+/** Content-script side of the extension's bridge: the bodies `relayResponses` sends. */
+export function onRelayedResponse(root: Document, onResponse: (body: string) => void): void {
+  root.addEventListener(RELAY_EVENT, (event) => {
+    const body = (event as CustomEvent<unknown>).detail;
+    if (typeof body === "string") onResponse(body);
+  });
+}
+
 /** Where `captureInlineData` reports its finds come from. */
 export const INLINE_DATA_SOURCE = "inline-page-data";
 
@@ -60,8 +78,10 @@ export const INLINE_DATA_SOURCE = "inline-page-data";
  */
 function embeddedJson(script: string): string[] {
   const found: string[] = [];
-  for (const [, literal = ""] of script.matchAll(/"((?:[^"\\]|\\.)*)"/g)) {
-    if (!literal.startsWith("{") || !literal.includes("rest_id")) continue;
+  // Only literals that open with "{": a stray quote elsewhere in the script then can't throw the
+  // pairing of opening and closing quotes off for the literal that holds the data.
+  for (const [, literal = ""] of script.matchAll(/"(\{(?:[^"\\]|\\.)*)"/g)) {
+    if (!literal.includes("rest_id")) continue;
     try {
       // JS-only escapes (\x41, \') have no JSON equivalent; rewrite them before parsing.
       const json = literal.replace(/\\x([\da-fA-F]{2})/g, "\\u00$1").replace(/\\'/g, "'");
@@ -78,30 +98,30 @@ function embeddedJson(script: string): string[] {
  * responses inside the page, in inline scripts that run once and remove themselves. This keeps
  * every inline script added while the page loads and reads the responses in them once parsing
  * is done. Started after loading, it reads the inline scripts already in the page.
+ *
+ * Returns `readNow`, for a click before parsing is done: it reads the scripts kept so far
+ * (one may still be arriving, so they're read again at the end).
  */
 export function captureInlineData(
   root: Document,
   onResponse: (body: string, url: string) => void,
-): void {
+): () => void {
   const scripts: Element[] = [];
-  const readAll = () => {
-    for (const script of scripts.splice(0)) {
+  const readNow = () => {
+    for (const script of scripts) {
       for (const body of embeddedJson(script.textContent ?? ""))
         onResponse(body, INLINE_DATA_SOURCE);
     }
   };
-  // nodeType, not instanceof: Firefox userscripts see page nodes from another JS world.
   const keep = (node: Node | null) => {
-    if (node?.nodeType !== Node.ELEMENT_NODE) return;
-    const element = node as Element;
-    if (element.nodeName === "SCRIPT" && !element.hasAttribute("src")) scripts.push(element);
-    scripts.push(...element.querySelectorAll("script:not([src])"));
+    if (node) scripts.push(...inlineScriptsIn(node));
   };
 
   if (root.readyState !== "loading") {
     keep(root.documentElement);
-    readAll();
-    return;
+    readNow();
+    scripts.length = 0;
+    return readNow;
   }
   const observer = new MutationObserver((records) => {
     for (const record of records) for (const node of record.addedNodes) keep(node);
@@ -112,8 +132,10 @@ export function captureInlineData(
     () => {
       for (const record of observer.takeRecords()) for (const node of record.addedNodes) keep(node);
       observer.disconnect();
-      readAll();
+      readNow();
+      scripts.length = 0;
     },
     { once: true },
   );
+  return readNow;
 }

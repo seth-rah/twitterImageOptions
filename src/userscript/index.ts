@@ -59,7 +59,7 @@ installResponseCapture(
   posts.addResponse,
   typeof exportFunction === "function" ? exportFunction : undefined,
 );
-captureInlineData(document, posts.addResponse);
+const readInlineData = captureInlineData(document, posts.addResponse);
 
 start({
   store: userscriptStore,
@@ -77,7 +77,11 @@ start({
         onerror: reject,
       });
     }),
-  knownPost: posts.get,
+  knownPost: (tweetId) => {
+    // Before the page has finished loading, the first screen's data may not be read yet.
+    if (!posts.get(tweetId)) readInlineData();
+    return posts.get(tweetId);
+  },
 }).then((started) => {
   app = started;
 }, console.error);

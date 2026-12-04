@@ -106,10 +106,21 @@ export function openViewer(options: ViewerOptions): () => void {
   const postButton = iconButton("post", "Open post (P)", (event) =>
     openPost(event.ctrlKey || event.metaKey),
   );
-  postButton.addEventListener("auxclick", (event) => {
+  // Middle-click opens a new tab. Firefox starts autoscroll on a middle press and then never
+  // sends auxclick, so the press is claimed on mousedown and acted on at mouseup.
+  let middlePressed = false;
+  postButton.addEventListener("mousedown", (event) => {
     if (event.button !== 1) return;
     event.preventDefault();
+    middlePressed = true;
+  });
+  postButton.addEventListener("mouseup", (event) => {
+    if (event.button !== 1 || !middlePressed) return;
+    middlePressed = false;
     openPost(true);
+  });
+  postButton.addEventListener("mouseleave", () => {
+    middlePressed = false;
   });
 
   const bar = h(
@@ -250,7 +261,11 @@ export function openViewer(options: ViewerOptions): () => void {
   document.documentElement.style.overflow = "hidden";
   window.addEventListener("keydown", onKeyDown, true);
 
+  let closed = false;
   function close(): void {
+    // The app closes any open viewer before opening another or navigating, so this runs twice.
+    if (closed) return;
+    closed = true;
     window.removeEventListener("keydown", onKeyDown, true);
     clearTimeout(idleTimer);
     document.documentElement.style.overflow = previousOverflow;

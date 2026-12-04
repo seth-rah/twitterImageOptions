@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { getByRole, queryAllByRole, queryByRole, within } from "../support/screen";
-import { openTimeline, POSTS, photo, post, watchXcom } from "../support/timeline";
+import { openTimeline, POSTS, photo, post, watchXcom, watchXcomRouter } from "../support/timeline";
 import { click, hover, middleClick, press } from "../support/user";
 
 /** Every photo in the viewer, top to bottom. */
@@ -181,33 +181,33 @@ describe("Opening photos at original size", () => {
     expect(openedTabs).toEqual([POSTS.launch.originals[2]]);
   });
 
-  it("Open post goes to the post in this tab and closes the viewer", async () => {
-    const navigate = vi.spyOn(window, "open").mockReturnValue(null);
+  it("Open post goes to the post in this tab the way x.com's links do, so Back returns here", async () => {
     await openTimeline();
+    const router = watchXcomRouter();
+    const before = history.length;
     click(photo(POSTS.launch.id, 2));
 
     click(getByRole("button", "Open post (P)"));
 
-    expect(navigate).toHaveBeenCalledWith(
-      `https://x.com/SpaceX/status/${POSTS.launch.id}`,
-      "_self",
-    );
+    expect(router.rendered).toEqual([`/SpaceX/status/${POSTS.launch.id}`]);
+    expect(router.pageLoads).toEqual([]);
+    expect(history.length).toBe(before + 1);
     expect(queryByRole("dialog")).toBeNull();
   });
 
   it("p opens the post in this tab", async () => {
-    const navigate = vi.spyOn(window, "open").mockReturnValue(null);
     await openTimeline();
+    const router = watchXcomRouter();
     click(photo(POSTS.galaxy.id, 1));
 
     press("p");
 
-    expect(navigate).toHaveBeenCalledWith(`https://x.com/NASA/status/${POSTS.galaxy.id}`, "_self");
+    expect(router.rendered).toEqual([`/NASA/status/${POSTS.galaxy.id}`]);
   });
 
   it("ctrl-, cmd- or middle-clicking Open post opens it in a new tab and keeps the viewer", async () => {
-    const navigate = vi.spyOn(window, "open").mockReturnValue(null);
     const { openedTabs } = await openTimeline();
+    const router = watchXcomRouter();
     click(photo(POSTS.galaxy.id, 1));
     const button = getByRole("button", "Open post (P)");
 
@@ -217,7 +217,8 @@ describe("Opening photos at original size", () => {
 
     const url = `https://x.com/NASA/status/${POSTS.galaxy.id}`;
     expect(openedTabs).toEqual([url, url, url]);
-    expect(navigate).not.toHaveBeenCalled();
+    expect(router.rendered).toEqual([]);
+    expect(router.pageLoads).toEqual([]);
     expect(getByRole("dialog")).toBeTruthy();
   });
 

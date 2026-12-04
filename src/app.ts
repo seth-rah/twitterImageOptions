@@ -5,6 +5,8 @@ import {
   isMediaTab,
   isPostPage,
   MEDIA_IMG,
+  mediaTabLinkFrom,
+  mediaTabViewPath,
   type Post,
   photoLinkFrom,
   photosToShow,
@@ -51,6 +53,15 @@ function viewerPhoto(photo: TweetPhoto): ViewerPhoto {
   return { ...photo, preview: photo.img.currentSrc || photo.img.src, alt: photo.img.alt.trim() };
 }
 
+/**
+ * Goes to an x.com path inside the page, as x.com's own links do: its router renders whatever URL
+ * a popstate leaves, and the page the user was on stays in history for Back.
+ */
+function navigateInPage(path: string): void {
+  history.pushState(null, "", path);
+  window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
+}
+
 export async function start(platform: Platform): Promise<App> {
   let settings: Settings = { ...DEFAULT_SETTINGS };
   let hoveredArticle: Element | null = null;
@@ -85,13 +96,15 @@ export async function start(platform: Platform): Promise<App> {
       notice,
       openTab: (url) => platform.openTabs([url]),
       openPost: (newTab) => {
-        const url = `https://x.com/${post.user}/status/${post.tweetId}`;
+        const path = `/${post.user}/status/${post.tweetId}`;
         if (newTab) {
-          platform.openTabs([url]);
+          platform.openTabs([`https://x.com${path}`]);
           return;
         }
         closeViewer?.();
-        window.open(url, "_self");
+        // A page load would put the author's profile under the post in history (x.com does that
+        // on a fresh load), so Back would skip the page the user was on.
+        navigateInPage(path);
       },
     });
   }
@@ -133,8 +146,23 @@ export async function start(platform: Platform): Promise<App> {
   }
 
   function onClick(event: MouseEvent): void {
-    if (!settings.enabled || !settings.clickOpensViewer || event.button !== 0) return;
+    if (!settings.enabled || event.button !== 0) return;
     if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+    // Switching to a profile's Media tab opens the view picked in settings. On the tab itself its
+    // own view links stay x.com's, so the default view is still a click away.
+    const mediaTab =
+      settings.mediaTabView !== "videos" && !event.altKey && !isMediaTab(location.pathname)
+        ? mediaTabLinkFrom(event.target)
+        : null;
+    if (mediaTab) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      navigateInPage(mediaTabViewPath(mediaTab, settings.mediaTabView));
+      return;
+    }
+
+    if (!settings.clickOpensViewer) return;
     const otherAction: ClickAction = settings.clickAction === "viewer" ? "tabs" : "viewer";
     const action = event.altKey ? otherAction : settings.clickAction;
 

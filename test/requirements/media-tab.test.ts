@@ -2,7 +2,15 @@ import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it, vi } from "vitest";
 import { bytesOf, captureSavedFiles, fakeNetwork } from "../support/outside-world";
 import { getByRole, queryAllByRole, queryByRole } from "../support/screen";
-import { openMediaTab, photo, TILES, watchXcom } from "../support/timeline";
+import {
+  ENTRY_POINTS,
+  openMediaTab,
+  openTimeline,
+  photo,
+  TILES,
+  watchXcom,
+  watchXcomRouter,
+} from "../support/timeline";
 import { click } from "../support/user";
 
 const GRID_REQUEST =
@@ -129,27 +137,33 @@ describe("Profile Media tab", () => {
     expect(queryByRole("dialog")).toBeNull();
   });
 
-  it("one click on a tile opens every photo of its post, from what the grid already loaded", async () => {
-    const { twitter, requests } = await openMediaTab();
-    await twitter.receive(GRID_REQUEST, photoTimeline([HEART]));
-    const xcom = watchXcom();
+  it.each(ENTRY_POINTS)(
+    "one click on a tile opens every photo of its post, from what the grid already loaded (%s)",
+    async (entryPoint) => {
+      const { twitter, requests } = await openMediaTab({ entryPoint });
+      await twitter.receive(GRID_REQUEST, photoTimeline([HEART]));
+      const xcom = watchXcom();
 
-    click(tile(TILES.heart.id));
+      click(tile(TILES.heart.id));
 
-    await vi.waitFor(() => expect(viewerPhotos()).toEqual(TILES.heart.originals));
-    expect(getByRole("dialog", "Photos from @NASA")).toBeTruthy();
-    expect(xcom.clicks).toBe(0);
-    expect(requests).toEqual([]);
-  });
+      await vi.waitFor(() => expect(viewerPhotos()).toEqual(TILES.heart.originals));
+      expect(getByRole("dialog", "Photos from @NASA")).toBeTruthy();
+      expect(xcom.clicks).toBe(0);
+      expect(requests).toEqual([]);
+    },
+  );
 
-  it("also picks up posts the page loads with XMLHttpRequest", async () => {
-    const { twitter } = await openMediaTab();
-    await twitter.receive(GRID_REQUEST, photoTimeline([HEART]), "xhr");
+  it.each(ENTRY_POINTS)(
+    "also picks up posts the page loads with XMLHttpRequest (%s)",
+    async (entryPoint) => {
+      const { twitter } = await openMediaTab({ entryPoint });
+      await twitter.receive(GRID_REQUEST, photoTimeline([HEART]), "xhr");
 
-    click(tile(TILES.heart.id));
+      click(tile(TILES.heart.id));
 
-    await vi.waitFor(() => expect(viewerPhotos()).toEqual(TILES.heart.originals));
-  });
+      await vi.waitFor(() => expect(viewerPhotos()).toEqual(TILES.heart.originals));
+    },
+  );
 
   it("a tile on the first screen of a freshly loaded page opens every photo too", async () => {
     // Twitter sends the first screen's response inside the page: a quoted JSON string in an
@@ -158,6 +172,30 @@ describe("Profile Media tab", () => {
     const literal = JSON.stringify(response).replaceAll("<", "\\x3C");
     await openMediaTab({
       pageScript: `($R=>$R[0]={kind:1,requestId:6,key:"J4G_BfVy6LhnVaGEhbFVEw",value:${literal}})([]);document.currentScript?.remove();`,
+    });
+
+    click(tile(TILES.heart.id));
+
+    await vi.waitFor(() => expect(viewerPhotos()).toEqual(TILES.heart.originals));
+  });
+
+  it("a first-screen tile clicked before the page has finished loading opens every photo too", async () => {
+    const literal = JSON.stringify(photoTimeline([HEART]));
+    const { requests } = await openMediaTab({
+      pageScript: `($R=>$R[0]={value:${literal}})([]);`,
+      stillLoading: true,
+    });
+
+    click(tile(TILES.heart.id));
+
+    await vi.waitFor(() => expect(viewerPhotos()).toEqual(TILES.heart.originals));
+    expect(requests).toEqual([]);
+  });
+
+  it("finds the first screen's data even after a stray quote earlier in the page script", async () => {
+    const literal = JSON.stringify(photoTimeline([HEART]));
+    await openMediaTab({
+      pageScript: `var q = /"/;($R=>$R[0]={value:${literal}})([]);`,
     });
 
     click(tile(TILES.heart.id));
@@ -263,6 +301,75 @@ describe("Profile Media tab", () => {
 
     click(tile(TILES.heart.id), { ctrlKey: true });
 
+    expect(xcom.clicks).toBe(1);
+  });
+});
+
+/** A profile's tab bar, as both frontends link it. */
+const PROFILE_TABS = '<nav><a href="/NASA">Posts</a><a href="/NASA/media">Media</a></nav>';
+
+function mediaTabLink(): HTMLElement {
+  return getByRole("link", "Media");
+}
+
+describe("Default Media tab view", () => {
+  it.each([
+    ["photos", "/NASA/media?filter=photo"],
+    ["live", "/NASA/media?filter=live"],
+  ] as const)(
+    "switching to a profile's Media tab opens the view picked in settings (%s)",
+    async (mediaTabView, expected) => {
+      await openTimeline({ markup: PROFILE_TABS, path: "/NASA", settings: { mediaTabView } });
+      const router = watchXcomRouter();
+      const xcom = watchXcom();
+
+      click(mediaTabLink());
+
+      expect(router.rendered).toEqual([expected]);
+      expect(router.pageLoads).toEqual([]);
+      expect(xcom.clicks).toBe(0);
+    },
+  );
+
+  it("leaves the Media tab to x.com, which opens on videos, by default", async () => {
+    await openTimeline({ markup: PROFILE_TABS, path: "/NASA" });
+    const router = watchXcomRouter();
+    const xcom = watchXcom();
+
+    click(mediaTabLink());
+
+    expect(router.rendered).toEqual([]);
+    expect(xcom.clicks).toBe(1);
+  });
+
+  it("on the Media tab itself, its Videos view is still a click away", async () => {
+    await openTimeline({
+      markup:
+        '<nav><a href="/NASA/media">Videos</a><a href="/NASA/media?filter=photo">Photos</a></nav>',
+      path: "/NASA/media",
+      settings: { mediaTabView: "photos" },
+    });
+    const router = watchXcomRouter();
+    const xcom = watchXcom();
+
+    click(getByRole("link", "Videos"));
+
+    expect(router.rendered).toEqual([]);
+    expect(xcom.clicks).toBe(1);
+  });
+
+  it("leaves ctrl-clicks on the Media tab to the browser", async () => {
+    await openTimeline({
+      markup: PROFILE_TABS,
+      path: "/NASA",
+      settings: { mediaTabView: "photos" },
+    });
+    const router = watchXcomRouter();
+    const xcom = watchXcom();
+
+    click(mediaTabLink(), { ctrlKey: true });
+
+    expect(router.rendered).toEqual([]);
     expect(xcom.clicks).toBe(1);
   });
 });

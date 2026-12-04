@@ -1,13 +1,8 @@
 import { start } from "../app";
 import { createPostStore } from "../post-data";
-import { captureInlineData } from "../response-capture";
+import { captureInlineData, onRelayedResponse } from "../response-capture";
 import type { Settings } from "../settings";
-import {
-  API_RESPONSE_EVENT,
-  type ExtensionMessage,
-  type FetchReply,
-  SHARE_SETTINGS_ATTRIBUTE,
-} from "./messages";
+import { type ExtensionMessage, type FetchReply, SHARE_SETTINGS_ATTRIBUTE } from "./messages";
 import { extensionStore } from "./storage";
 
 function publishShareSettings({ shareEnabled, shareDomain, shareRemoveParams }: Settings): void {
@@ -20,11 +15,8 @@ function publishShareSettings({ shareEnabled, shareDomain, shareRemoveParams }: 
 // Filled from the page-world script, which sees Twitter's API responses, and from the first
 // screen's data that Twitter sends inside the page.
 const posts = createPostStore();
-document.addEventListener(API_RESPONSE_EVENT, (event) => {
-  const body = (event as CustomEvent<unknown>).detail;
-  if (typeof body === "string") posts.addResponse(body);
-});
-captureInlineData(document, posts.addResponse);
+onRelayedResponse(document, posts.addResponse);
+const readInlineData = captureInlineData(document, posts.addResponse);
 
 start({
   store: extensionStore,
@@ -38,7 +30,11 @@ start({
     if (!reply.ok) throw new Error(reply.error);
     return reply.body;
   },
-  knownPost: posts.get,
+  knownPost: (tweetId) => {
+    // Before the page has finished loading, the first screen's data may not be read yet.
+    if (!posts.get(tweetId)) readInlineData();
+    return posts.get(tweetId);
+  },
 }).then((app) => {
   publishShareSettings(app.settings());
   extensionStore.onChange(publishShareSettings);
