@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getByRole, queryAllByRole, queryByRole, within } from "../support/screen";
 import { openTimeline, POSTS, photo, post, watchXcom } from "../support/timeline";
-import { click, hover, press } from "../support/user";
+import { click, hover, middleClick, press } from "../support/user";
 
 /** Every photo in the viewer, top to bottom. */
 function viewerPhotos(): HTMLImageElement[] {
@@ -179,6 +179,46 @@ describe("Opening photos at original size", () => {
     click(getByRole("button", "Open original in new tab"));
 
     expect(openedTabs).toEqual([POSTS.launch.originals[2]]);
+  });
+
+  it("Open post goes to the post in this tab and closes the viewer", async () => {
+    const navigate = vi.spyOn(window, "open").mockReturnValue(null);
+    await openTimeline();
+    click(photo(POSTS.launch.id, 2));
+
+    click(getByRole("button", "Open post (P)"));
+
+    expect(navigate).toHaveBeenCalledWith(
+      `https://x.com/SpaceX/status/${POSTS.launch.id}`,
+      "_self",
+    );
+    expect(queryByRole("dialog")).toBeNull();
+  });
+
+  it("p opens the post in this tab", async () => {
+    const navigate = vi.spyOn(window, "open").mockReturnValue(null);
+    await openTimeline();
+    click(photo(POSTS.galaxy.id, 1));
+
+    press("p");
+
+    expect(navigate).toHaveBeenCalledWith(`https://x.com/NASA/status/${POSTS.galaxy.id}`, "_self");
+  });
+
+  it("ctrl-, cmd- or middle-clicking Open post opens it in a new tab and keeps the viewer", async () => {
+    const navigate = vi.spyOn(window, "open").mockReturnValue(null);
+    const { openedTabs } = await openTimeline();
+    click(photo(POSTS.galaxy.id, 1));
+    const button = getByRole("button", "Open post (P)");
+
+    click(button, { ctrlKey: true });
+    click(button, { metaKey: true });
+    middleClick(button);
+
+    const url = `https://x.com/NASA/status/${POSTS.galaxy.id}`;
+    expect(openedTabs).toEqual([url, url, url]);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(getByRole("dialog")).toBeTruthy();
   });
 
   it("leaves ctrl-, shift- and cmd-clicks to x.com", async () => {

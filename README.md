@@ -14,12 +14,20 @@ today's x.com, with the link rewriting of
   (viewer ↔ one background tab per photo).
 - **Viewer**: every photo of the post in one scrolling column, opened at the one you clicked. Four
   fit modes (fit height is the default), dark/light backdrop for transparent PNGs, drag to pan at
-  full size.
+  full size. **Open post** (`p`) goes to the post; Ctrl/⌘/middle-click opens it in a new tab.
 - **Downloads** are named `{user}-{postId}-img{n}.{ext}`. The ZIP adds a `.url` shortcut to the post
   and a `.txt` with its link, author, time and text, all dated to the post's time.
 - **Share links**: Share → Copy link (or Ctrl+C with nothing selected while a post is focused or
   hovered) copies `https://fixupx.com/…` instead of `https://x.com/…?s=20`. The domain is configurable,
   with presets for fixupx.com, fxtwitter.com, vxtwitter.com and fixvx.com.
+- **Profile Media tab** (on by default; "Work on profile Media tabs" switches it off): a tile
+  shows only a post's first photo, but the data Twitter's page loaded the grid with holds the
+  whole post (the first screen arrives inside the page, later ones as API responses), so one click
+  opens all its photos without a request of its own. For a post the page
+  hasn't loaded it asks the public embed API (cdn.syndication.twimg.com, hence that permission),
+  which serves public, non-sensitive posts only.
+- Everything is shown and downloaded at the highest quality available (`name=orig`, in the photo's
+  own format).
 - Photos from quoted posts can be included or left out.
 - Timeline photos load at original size (can be switched off to save data).
 - Extensions only: right-click a photo → **Save original image**.
@@ -34,6 +42,7 @@ today's x.com, with the link rewriting of
 | Viewer   | `f`               | Cycle fit: height → window → width → full size  |
 | Viewer   | `b`               | Toggle dark / light backdrop                    |
 | Viewer   | `d` / `z`         | Download photo / download ZIP                   |
+| Viewer   | `p`               | Open the post                                   |
 | Viewer   | `Esc`             | Close                                           |
 
 ## Install
@@ -60,6 +69,7 @@ Download the files from the latest
 npm install          # also installs the pre-commit hook
 npm run dev          # rebuild all targets on change; reload the extension to pick them up
 npm run playground   # saved x.com markup + the userscript at http://127.0.0.1:5174/playground/
+npm run build:debug  # dist/twitter-image-options.debug.user.js: installs beside the release, never updates
 npm run verify       # everything CI checks: lint, types, tests + coverage, build, Firefox lint
 npm run fix          # apply formatting and safe lint fixes
 npm run package      # release files in artifacts/: Chrome zip, Firefox zip, userscript
@@ -76,10 +86,12 @@ The playground is the quickest way to work on the toolbar, viewer and settings w
 | `src/media.ts`                                            | Photo URLs, original-size URLs, filenames, post dates                                 |
 | `src/share-links.ts`                                      | Rewriting copied post links                                                           |
 | `src/settings.ts`                                         | Settings shape, defaults, validation, the storage interface                           |
-| `src/app.ts`                                              | Wires events to features; receives a `Platform` (storage + tab opening)               |
+| `src/app.ts`                                              | Wires events to features; receives a `Platform` (storage, tabs, cross-origin fetches) |
 | `src/toolbar.ts`, `src/viewer.ts`, `src/settings-form.ts` | UI, each in its own shadow root                                                       |
 | `src/ui-host.ts`                                          | Shared design tokens, icons, element helper, toasts                                   |
 | `src/download.ts`                                         | Fetching originals, saving files, building ZIPs                                       |
+| `src/response-capture.ts`                                 | Reads Twitter's data as the page gets it: API responses and inline first-screen data  |
+| `src/post-data.ts`                                        | Whole posts from those responses by id; public embed API as fallback                  |
 | `src/clipboard-hook.ts`                                   | Rewrites links that x.com writes to the clipboard                                     |
 | `src/extension/`                                          | Manifest V3 entry points: content script, page-world script, background, options page |
 | `src/userscript/`                                         | Userscript entry point and storage                                                    |
@@ -113,6 +125,26 @@ aria-labels. If photos stop being detected:
    `test/fixtures/`.
 3. Point `test/support/timeline.ts` at it (or add the posts to `POSTS`), then adjust `src/dom.ts`
    until the requirement tests pass on both old and new fixtures.
+
+The Media tab needs sign-in, so its fixture is captured signed in, grid only. Open
+`https://x.com/NASA/media`, switch the dropdown from Videos to Photos, scroll until a multi-photo
+tile shows, and run this in DevTools. Check the copied markup holds only that profile's tiles (no
+handle, avatar or cookie of yours) before saving it to `test/fixtures/`:
+
+```js
+(() => {
+  const tiles = [...document.querySelectorAll('a[href*="/status/"][href*="/photo/"]')].filter(
+    (a) => !a.closest("article"),
+  );
+  let box = tiles[0];
+  while (box && box.querySelectorAll('a[href*="/photo/"]').length < Math.min(6, tiles.length))
+    box = box.parentElement;
+  copy(box.outerHTML);
+  return `${box.querySelectorAll('a[href*="/photo/"]').length} tiles copied`;
+})();
+```
+
+The `embed-{id}.json` fixtures are the public embed API's answers for tiles in that grid.
 
 ### Releasing
 

@@ -53,7 +53,8 @@
                   "GM_setValue": "Shared modules stay platform-neutral; pass platform behaviour in through Platform or SettingsStore.",
                   "GM_addValueChangeListener": "Shared modules stay platform-neutral; pass platform behaviour in through Platform or SettingsStore.",
                   "GM_registerMenuCommand": "Shared modules stay platform-neutral; pass platform behaviour in through Platform or SettingsStore.",
-                  "GM_openInTab": "Shared modules stay platform-neutral; pass platform behaviour in through Platform or SettingsStore."
+                  "GM_openInTab": "Shared modules stay platform-neutral; pass platform behaviour in through Platform or SettingsStore.",
+                  "GM_xmlhttpRequest": "Shared modules stay platform-neutral; pass platform behaviour in through Platform or SettingsStore."
                 }
               }
             }

@@ -38,12 +38,13 @@ describe("Settings", () => {
   it("shows every preference with its current value", async () => {
     await openSettings();
 
-    expect(queryAllByRole("switch")).toHaveLength(7);
+    expect(queryAllByRole("switch")).toHaveLength(8);
     expect(switchFor("Enable image tools").checked).toBe(true);
     expect(switchFor("Show toolbar on hover").checked).toBe(true);
     expect(switchFor("Clicking a photo opens the original").checked).toBe(true);
     expect(switchFor("Include photos from quoted posts").checked).toBe(true);
     expect(switchFor("Load originals in the timeline").checked).toBe(true);
+    expect(switchFor("Work on profile Media tabs").checked).toBe(true);
     expect(switchFor("Rewrite copied post links").checked).toBe(true);
     expect(switchFor("Remove tracking parameters").checked).toBe(true);
     expect(choice("Open originals in", "Viewer").checked).toBe(true);

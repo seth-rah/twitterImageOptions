@@ -25,6 +25,7 @@ export interface Settings {
   clickAction: ClickAction;
   includeQuoted: boolean;
   swapTimelineImages: boolean;
+  mediaTabEnabled: boolean;
   viewerFit: FitMode;
   shareEnabled: boolean;
   shareDomain: string;
@@ -40,6 +41,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   clickAction: "viewer",
   includeQuoted: true,
   swapTimelineImages: true,
+  mediaTabEnabled: true,
   viewerFit: "fit-height",
   shareEnabled: true,
   shareDomain: "fixupx.com",

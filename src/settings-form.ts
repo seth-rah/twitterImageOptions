@@ -70,6 +70,13 @@ export const SETTINGS_FIELDS: readonly SettingsField[] = [
     kind: "switch",
   },
   {
+    key: "mediaTabEnabled",
+    label: "Work on profile Media tabs",
+    hint: "Clicking a tile opens every photo of its post.",
+    section: "Images",
+    kind: "switch",
+  },
+  {
     key: "shareEnabled",
     label: "Rewrite copied post links",
     hint: "Share → Copy link, or Ctrl+C with nothing selected.",

@@ -1,10 +1,14 @@
-/** An x.com timeline (saved markup from public profiles) with the app running on it. */
+/** An x.com timeline or Media tab (saved markup from public profiles) with the app running on it. */
 import { readFileSync } from "node:fs";
 import { afterEach } from "vitest";
 import { type App, start } from "../../src/app";
+import { createPostStore, type PostData } from "../../src/post-data";
+import { captureInlineData, installResponseCapture } from "../../src/response-capture";
 import { DEFAULT_SETTINGS, type Settings, type SettingsStore } from "../../src/settings";
+import { fakeTwitterPage } from "./outside-world";
 
 const TIMELINE = readFileSync("test/fixtures/x-timeline-2026-12.html", "utf8");
+const MEDIA_GRID = readFileSync("test/fixtures/x-media-grid-2026-12.html", "utf8");
 
 /** Posts in the saved timeline, with the original-size URLs of their photos. */
 export const POSTS = {
@@ -77,6 +81,9 @@ export function watchXcom() {
   return reactions;
 }
 
+/** Cross-origin response bodies (or HTTP error statuses) keyed by a fragment of their URL. */
+export type Responses = Record<string, string | number>;
+
 let running: App | null = null;
 
 afterEach(() => {
@@ -85,7 +92,13 @@ afterEach(() => {
 });
 
 export async function openTimeline(
-  options: { settings?: Partial<Settings>; markup?: string; path?: string } = {},
+  options: {
+    settings?: Partial<Settings>;
+    markup?: string;
+    path?: string;
+    responses?: Responses;
+    knownPost?: (tweetId: string) => PostData | undefined;
+  } = {},
 ) {
   running?.stop();
   document.getSelection()?.removeAllRanges();
@@ -98,6 +111,63 @@ export async function openTimeline(
 
   const store = memoryStore(options.settings);
   const openedTabs: string[] = [];
-  running = await start({ store, openTabs: (urls) => openedTabs.push(...urls) });
-  return { app: running, store, openedTabs };
+  const requests: string[] = [];
+  const responses = options.responses ?? {};
+  running = await start({
+    store,
+    openTabs: (urls) => openedTabs.push(...urls),
+    async fetchCrossOrigin(url) {
+      requests.push(url);
+      const answer = Object.entries(responses).find(([fragment]) => url.includes(fragment))?.[1];
+      if (typeof answer === "string") return answer;
+      throw new Error(`HTTP ${answer ?? 404} for ${url}`);
+    },
+    knownPost: options.knownPost ?? (() => undefined),
+  });
+  return { app: running, store, openedTabs, requests };
 }
+
+/**
+ * NASA's Media tab (photos view), wired the way both entry points wire it: Twitter's API responses
+ * reach the app through the page-world response capture (`twitter.receive` plays one in), and the
+ * first screen's data through inline scripts in the page as it loads (`pageScript`).
+ */
+export async function openMediaTab(
+  options: { settings?: Partial<Settings>; responses?: Responses; pageScript?: string } = {},
+) {
+  const posts = createPostStore();
+  const twitter = fakeTwitterPage();
+  installResponseCapture(twitter.page, posts.addResponse);
+  if (options.pageScript) {
+    // The page is still loading when the app starts, as it is at document-start.
+    Object.defineProperty(document, "readyState", { configurable: true, get: () => "loading" });
+  }
+  captureInlineData(document, posts.addResponse);
+  const opened = await openTimeline({
+    markup: options.pageScript ? `${MEDIA_GRID}<script>${options.pageScript}</script>` : MEDIA_GRID,
+    path: "/NASA/media",
+    settings: options.settings ?? {},
+    responses: options.responses ?? {},
+    knownPost: posts.get,
+  });
+  if (options.pageScript) {
+    Reflect.deleteProperty(document, "readyState");
+    document.dispatchEvent(new Event("DOMContentLoaded"));
+  }
+  return { ...opened, twitter };
+}
+
+/** A tile of the saved Media tab grid. */
+export const TILES = {
+  /** Shows the first of four photos. */
+  heart: {
+    id: "2119846862286930036",
+    originals: [
+      "https://pbs.twimg.com/media/HWs1ch3WUAAyaeo?format=jpg&name=orig",
+      "https://pbs.twimg.com/media/HWs1dCeWsAAl3Fo?format=jpg&name=orig",
+      "https://pbs.twimg.com/media/HWs1dyhWoAAgNlr?format=jpg&name=orig",
+      "https://pbs.twimg.com/media/HWs1e44XsAAZhkB?format=jpg&name=orig",
+    ],
+    embed: readFileSync("test/fixtures/embed-2119846862286930036.json", "utf8"),
+  },
+} as const;

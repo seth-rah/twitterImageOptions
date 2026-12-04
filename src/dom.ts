@@ -10,6 +10,8 @@
  *     overlay sibling of the image; in the old one it wraps the image.
  *   - <img src="https://pbs.twimg.com/media/..."> for the photo itself
  * Videos have no /photo/ link, and quoted posts' photos carry the quoted post's id.
+ * A profile's Media tab is a grid of the same /photo/{n} links (one tile per post, showing its
+ * first photo) outside any <article>; the post's other photos aren't in the page.
  * Class names, test ids and aria-labels are deliberately never used: they change often and
  * aria-labels are translated.
  */
@@ -17,6 +19,7 @@ import { type MediaRef, parseMediaUrl } from "./media";
 
 const STATUS_PATH = /^\/([^/]+)\/status\/(\d+)$/;
 const PHOTO_PATH = /^\/([^/]+)\/status\/(\d+)\/photo\/(\d+)$/;
+const MEDIA_TAB_PATH = /^\/[^/]+\/media$/;
 export const MEDIA_IMG = 'img[src^="https://pbs.twimg.com/media/"]';
 const IMAGE_SEARCH_DEPTH = 4;
 
@@ -115,4 +118,14 @@ export function photoLinkFrom(target: EventTarget | null): HTMLAnchorElement | n
 
 export function isPostPage(path: string): boolean {
   return STATUS_PATH.test(path);
+}
+
+export function isMediaTab(path: string): boolean {
+  return MEDIA_TAB_PATH.test(path);
+}
+
+/** A Media tab tile under `target`: a photo link that isn't part of a rendered post. */
+export function gridPhotoFrom(target: EventTarget | null): TweetPhoto | null {
+  const link = photoLinkFrom(target);
+  return link && !link.closest("article") ? readPhoto(link) : null;
 }

@@ -1,5 +1,7 @@
 import { type App, start } from "../app";
 import { installClipboardRewrite } from "../clipboard-hook";
+import { createPostStore } from "../post-data";
+import { captureInlineData, installResponseCapture } from "../response-capture";
 import { DEFAULT_SETTINGS } from "../settings";
 import { renderSettingsForm } from "../settings-form";
 import { createShadowHost, h, iconButton } from "../ui-host";
@@ -51,11 +53,31 @@ installClipboardRewrite(
   typeof exportFunction === "function" ? exportFunction : undefined,
 );
 
+const posts = createPostStore();
+installResponseCapture(
+  unsafeWindow,
+  posts.addResponse,
+  typeof exportFunction === "function" ? exportFunction : undefined,
+);
+captureInlineData(document, posts.addResponse);
+
 start({
   store: userscriptStore,
   openTabs: (urls) => {
     for (const url of urls) GM_openInTab(url, { active: false, insert: true });
   },
+  fetchCrossOrigin: (url) =>
+    new Promise((resolve, reject) => {
+      GM_xmlhttpRequest({
+        url,
+        onload: ({ status, responseText }) =>
+          status >= 200 && status < 300
+            ? resolve(responseText)
+            : reject(new Error(`HTTP ${status} for ${url}`)),
+        onerror: reject,
+      });
+    }),
+  knownPost: posts.get,
 }).then((started) => {
   app = started;
 }, console.error);

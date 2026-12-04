@@ -16,6 +16,12 @@ export function click(element: Element, modifiers: Partial<MouseEventInit> = {})
   );
 }
 
+export function middleClick(element: Element): void {
+  element.dispatchEvent(
+    new MouseEvent("auxclick", { bubbles: true, cancelable: true, composed: true, button: 1 }),
+  );
+}
+
 export function rightClick(element: Element): void {
   element.dispatchEvent(
     new MouseEvent("contextmenu", { bubbles: true, cancelable: true, composed: true, button: 2 }),
