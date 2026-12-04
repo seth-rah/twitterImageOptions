@@ -39,7 +39,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   showToolbar: true,
   clickAction: "viewer",
   includeQuoted: true,
-  swapTimelineImages: false,
+  swapTimelineImages: true,
   viewerFit: "fit-height",
   shareEnabled: true,
   shareDomain: "fixupx.com",

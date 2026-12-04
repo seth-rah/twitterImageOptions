@@ -17,8 +17,8 @@ function showsOriginals(id: string): boolean {
 }
 
 describe("Loading originals in the timeline", () => {
-  it("leaves x.com's images alone unless switched on", async () => {
-    await openTimeline();
+  it("leaves x.com's images alone when switched off", async () => {
+    await openTimeline({ settings: { swapTimelineImages: false } });
     const before = postPhotos(POSTS.launch.id).map((img) => img.src);
 
     await repainted();
@@ -26,8 +26,8 @@ describe("Loading originals in the timeline", () => {
     expect(postPhotos(POSTS.launch.id).map((img) => img.src)).toEqual(before);
   });
 
-  it("shows every post photo at original size when switched on", async () => {
-    await openTimeline({ settings: { swapTimelineImages: true } });
+  it("shows every post photo at original size by default", async () => {
+    await openTimeline();
 
     await repainted();
 
@@ -55,7 +55,7 @@ describe("Loading originals in the timeline", () => {
   });
 
   it("can be switched on and off without a reload", async () => {
-    const { store } = await openTimeline();
+    const { store } = await openTimeline({ settings: { swapTimelineImages: false } });
 
     await store.save({ swapTimelineImages: true });
     await repainted();

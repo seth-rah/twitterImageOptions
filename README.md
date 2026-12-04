@@ -10,17 +10,18 @@ today's x.com, with the link rewriting of
 ## Features
 
 - **Hover toolbar** on posts with photos: open originals, download them, or download a ZIP.
-- **Click a photo** to open it at original size in a lightbox. Alt+click does the other action
-  (lightbox ↔ one background tab per photo).
-- **Lightbox**: one photo at a time, filmstrip for multi-photo posts, four fit modes (fit height is
-  the default), dark/light backdrop for transparent PNGs, drag to pan at full size.
+- **Click a photo** to open the post's originals in the viewer. Alt+click does the other action
+  (viewer ↔ one background tab per photo).
+- **Viewer**: every photo of the post in one scrolling column, opened at the one you clicked. Four
+  fit modes (fit height is the default), dark/light backdrop for transparent PNGs, drag to pan at
+  full size.
 - **Downloads** are named `{user}-{postId}-img{n}.{ext}`. The ZIP adds a `.url` shortcut to the post
   and a `.txt` with its link, author, time and text, all dated to the post's time.
 - **Share links**: Share → Copy link (or Ctrl+C with nothing selected while a post is focused or
   hovered) copies `https://fixupx.com/…` instead of `https://x.com/…?s=20`. The domain is configurable,
   with presets for fixupx.com, fxtwitter.com, vxtwitter.com and fixvx.com.
 - Photos from quoted posts can be included or left out.
-- Optionally load originals directly in the timeline.
+- Timeline photos load at original size (can be switched off to save data).
 - Extensions only: right-click a photo → **Save original image**.
 
 ### Keyboard
@@ -28,11 +29,12 @@ today's x.com, with the link rewriting of
 | Where    | Key               | Action                                          |
 | -------- | ----------------- | ----------------------------------------------- |
 | Timeline | `v`               | Open the focused (j/k) or hovered post's photos |
-| Lightbox | `←` `→` / `k` `j` | Previous / next photo                           |
-| Lightbox | `f`               | Cycle fit: height → window → width → full size  |
-| Lightbox | `b`               | Toggle dark / light backdrop                    |
-| Lightbox | `d` / `z`         | Download photo / download ZIP                   |
-| Lightbox | `Esc`             | Close                                           |
+| Viewer   | `←` `→` / `k` `j` | Jump to previous / next photo                   |
+| Viewer   | `↑` `↓` / Space   | Scroll                                          |
+| Viewer   | `f`               | Cycle fit: height → window → width → full size  |
+| Viewer   | `b`               | Toggle dark / light backdrop                    |
+| Viewer   | `d` / `z`         | Download photo / download ZIP                   |
+| Viewer   | `Esc`             | Close                                           |
 
 ## Install
 
@@ -63,7 +65,7 @@ npm run package      # release files in artifacts/: Chrome zip, Firefox zip, use
 ```
 
 `npm run verify` must pass before a commit lands, and the pre-commit hook and CI both enforce it.
-The playground is the quickest way to work on the toolbar, lightbox and settings without signing in.
+The playground is the quickest way to work on the toolbar, viewer and settings without signing in.
 
 ### How the code is laid out
 

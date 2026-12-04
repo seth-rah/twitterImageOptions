@@ -1,6 +1,6 @@
 {
   "name": "twitter-image-options",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "View, download and share original-size images on x.com. Chrome extension, Firefox extension and userscript.",
   "license": "MIT",
   "homepage": "https://github.com/seth-rah/twitterImageOptions",

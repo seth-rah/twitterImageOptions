@@ -27,13 +27,24 @@ const VIEWER_CSS = `
 }
 .viewer.light { background: rgba(245, 247, 248, 0.94); }
 @keyframes tio-fade-in { from { opacity: 0; } }
-.stage { position: absolute; inset: 0; display: flex; overflow: auto; overscroll-behavior: contain; }
-.stage.full { cursor: grab; }
+.stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  /* safe: photos wider than the window overflow to the right, where they can be scrolled to. */
+  align-items: safe center;
+  gap: 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.stage.full { align-items: flex-start; cursor: grab; }
 .stage.full.dragging { cursor: grabbing; }
-.photo { margin: auto; flex: none; display: block; user-select: none; background: center / 100% 100% no-repeat; }
-.fit-height .photo { height: 100vh; width: auto; }
-.fit-window .photo { max-width: 100vw; max-height: 100vh; width: auto; height: auto; }
-.fit-width .photo { width: 100vw; height: auto; }
+.photo { flex: none; display: block; user-select: none; background: center / 100% 100% no-repeat; }
+.full .photo { margin: 0 auto; }
+.fit-height .photo { height: 100vh; width: auto; max-width: none; }
+.fit-window .photo { max-width: 100%; max-height: 100vh; width: auto; height: auto; }
+.fit-width .photo { width: 100%; height: auto; }
 .full .photo { width: auto; height: auto; max-width: none; }
 .chrome { transition: opacity 200ms ease; }
 .viewer.idle .chrome { opacity: 0; pointer-events: none; }
@@ -52,60 +63,10 @@ const VIEWER_CSS = `
 }
 .counter { padding: 0 10px; font-variant-numeric: tabular-nums; opacity: 0.85; }
 .divider { width: 1px; height: 20px; margin: 0 4px; background: var(--tio-glass-border); }
-.edge {
-  position: fixed;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 48px;
-  height: 48px;
-}
-.edge.prev { left: 16px; }
-.edge.next { right: 16px; }
-.edge svg { width: 26px; height: 26px; }
-.filmstrip {
-  position: fixed;
-  left: 50%;
-  bottom: 76px;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 6px;
-  padding: 6px;
-  border-radius: var(--tio-radius);
-}
-.thumb {
-  width: 52px;
-  height: 52px;
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: 8px;
-  overflow: hidden;
-  background: none;
-  cursor: pointer;
-  opacity: 0.6;
-  transition: opacity 120ms ease, border-color 120ms ease;
-}
-.thumb:hover { opacity: 1; }
-.thumb[aria-current="true"] { border-color: var(--tio-accent); opacity: 1; }
-.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.spinner {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  width: 36px;
-  height: 36px;
-  margin: -18px 0 0 -18px;
-  border: 3px solid rgba(255, 255, 255, 0.25);
-  border-top-color: #fff;
-  border-radius: 50%;
-  animation: tio-spin 800ms linear infinite;
-  pointer-events: none;
-}
-.spinner[hidden] { display: none; }
-.viewer .toast { bottom: 150px; }
-@keyframes tio-spin { to { transform: rotate(360deg); } }
+.viewer .toast { bottom: 80px; }
 `;
 
-/** A lightbox showing one original at a time. Returns a function that closes it. */
+/** A scrolling overlay with every photo of a post at original size. Returns a function that closes it. */
 export function openViewer(options: ViewerOptions): () => void {
   const { tweet, photos, openTab } = options;
   const multiple = photos.length > 1;
@@ -115,46 +76,37 @@ export function openViewer(options: ViewerOptions): () => void {
   };
 
   const { host, root } = createShadowHost("viewer", VIEWER_CSS);
-  const photo = h("img", { class: "photo", alt: "", draggable: "false" });
-  const stage = h("div", { class: "stage" }, photo);
-  const spinner = h("div", { class: "spinner", hidden: true });
+  const images = photos.map((item, index) =>
+    h("img", {
+      class: "photo",
+      src: originalUrl(item.media),
+      alt: item.img.alt.trim() || `Photo ${index + 1} of ${photos.length}`,
+      draggable: "false",
+      // The timeline's already-loaded copy fills the frame until the original paints over it.
+      style: `background-image: url("${item.img.currentSrc || item.img.src}")`,
+    }),
+  );
+  const stage = h("div", { class: "stage", tabindex: "-1" }, ...images);
   const counter = h("span", { class: "counter" });
   const fitButton = iconButton("fit", "Change fit (F)", () => cycleFit(), "");
-  const thumbs = photos.map((item, index) =>
-    h(
-      "button",
-      {
-        type: "button",
-        class: "thumb",
-        "aria-label": `Photo ${index + 1}`,
-        onclick: () => show(index),
-      },
-      h("img", { src: item.img.src, alt: "" }),
-    ),
-  );
-
   const backdropButton = iconButton("contrast", "Light background (B)", () => toggleBackdrop());
   backdropButton.setAttribute("aria-pressed", "false");
-  function toggleBackdrop(): void {
-    const light = viewer.classList.toggle("light");
-    backdropButton.setAttribute("aria-pressed", String(light));
-  }
 
-  const download = () => run(savePhotos([current()]), "Downloading…");
+  const download = () => run(savePhotos([photos[state.index] as TweetPhoto]), "Downloading…");
   const archive = () => run(saveArchive(tweet, photos), "Preparing ZIP…");
 
   const bar = h(
     "div",
     { class: "bar glass chrome" },
-    multiple && iconButton("chevron-left", "Previous (←)", () => show(state.index - 1)),
     multiple && counter,
-    multiple && iconButton("chevron-right", "Next (→)", () => show(state.index + 1)),
     multiple && h("span", { class: "divider" }),
     fitButton,
     backdropButton,
     iconButton("download", "Download (D)", download),
     multiple && iconButton("archive", "Download ZIP (Z)", archive),
-    iconButton("external", "Open original in new tab", () => openTab(originalUrl(current().media))),
+    iconButton("external", "Open original in new tab", () =>
+      openTab(originalUrl((photos[state.index] as TweetPhoto).media)),
+    ),
     h("span", { class: "divider" }),
     iconButton("close", "Close (Esc)", () => close()),
   );
@@ -169,27 +121,9 @@ export function openViewer(options: ViewerOptions): () => void {
       tabindex: "-1",
     },
     stage,
-    spinner,
-    multiple && edgeButton("prev"),
-    multiple && edgeButton("next"),
-    multiple && h("div", { class: "filmstrip glass chrome" }, ...thumbs),
     bar,
   );
   root.append(viewer);
-
-  function edgeButton(direction: "prev" | "next"): HTMLButtonElement {
-    const step = direction === "prev" ? -1 : 1;
-    const button =
-      direction === "prev"
-        ? iconButton("chevron-left", "Previous", () => show(state.index + step))
-        : iconButton("chevron-right", "Next", () => show(state.index + step));
-    button.classList.add("glass", "edge", direction, "chrome");
-    return button;
-  }
-
-  function current(): TweetPhoto {
-    return photos[state.index] as TweetPhoto;
-  }
 
   function run(task: Promise<void>, message: string): void {
     toast(viewer, message);
@@ -199,38 +133,46 @@ export function openViewer(options: ViewerOptions): () => void {
     });
   }
 
-  photo.addEventListener("load", () => {
-    spinner.hidden = true;
-  });
-  photo.addEventListener("error", () => {
-    spinner.hidden = true;
-  });
-
-  function show(index: number): void {
-    state.index = (index + photos.length) % photos.length;
-    const item = current();
-    // The timeline's already-loaded copy fills the frame until the original paints over it.
-    photo.style.backgroundImage = `url("${item.img.currentSrc || item.img.src}")`;
-    photo.alt = item.img.alt.trim() || `Photo ${state.index + 1} of ${photos.length}`;
-    spinner.hidden = false;
-    photo.src = originalUrl(item.media);
-
-    counter.textContent = `${state.index + 1} / ${photos.length}`;
-    thumbs.forEach((thumb, i) => {
-      thumb.setAttribute("aria-current", String(i === state.index));
+  function markCurrent(index: number): void {
+    state.index = index;
+    counter.textContent = `${index + 1} / ${photos.length}`;
+    images.forEach((image, i) => {
+      if (i === index) image.setAttribute("aria-current", "true");
+      else image.removeAttribute("aria-current");
     });
-    stage.scrollTo(0, 0);
   }
+
+  function jumpTo(index: number): void {
+    markCurrent(Math.min(Math.max(index, 0), photos.length - 1));
+    images[state.index]?.scrollIntoView({ block: "start", inline: "nearest" });
+  }
+
+  /** The photo covering the middle of the screen is the one Download and Open act on. */
+  stage.addEventListener(
+    "scroll",
+    () => {
+      const middle = window.innerHeight / 2;
+      const index = images.findIndex((image) => image.getBoundingClientRect().bottom > middle);
+      if (index !== -1 && index !== state.index) markCurrent(index);
+    },
+    { passive: true },
+  );
 
   function applyFit(): void {
     stage.className = `stage ${state.fit}`;
     const label = fitButton.querySelector("span");
     if (label) label.textContent = FIT_LABELS[state.fit];
+    images[state.index]?.scrollIntoView({ block: "start", inline: "nearest" });
   }
 
   function cycleFit(): void {
     state.fit = FIT_MODES[(FIT_MODES.indexOf(state.fit) + 1) % FIT_MODES.length] ?? "fit-height";
     applyFit();
+  }
+
+  function toggleBackdrop(): void {
+    const light = viewer.classList.toggle("light");
+    backdropButton.setAttribute("aria-pressed", String(light));
   }
 
   let idleTimer = 0;
@@ -264,12 +206,13 @@ export function openViewer(options: ViewerOptions): () => void {
   });
   viewer.addEventListener("pointermove", wake);
 
+  // Up/Down, Space and Page keys keep scrolling natively; these jump a whole photo.
   const keyActions: Record<string, () => void> = {
     Escape: () => close(),
-    ArrowLeft: () => show(state.index - 1),
-    k: () => show(state.index - 1),
-    ArrowRight: () => show(state.index + 1),
-    j: () => show(state.index + 1),
+    ArrowLeft: () => jumpTo(state.index - 1),
+    k: () => jumpTo(state.index - 1),
+    ArrowRight: () => jumpTo(state.index + 1),
+    j: () => jumpTo(state.index + 1),
     f: cycleFit,
     b: toggleBackdrop,
     d: download,
@@ -295,9 +238,9 @@ export function openViewer(options: ViewerOptions): () => void {
     host.remove();
   }
 
+  markCurrent(state.index);
   applyFit();
-  show(state.index);
   wake();
-  viewer.focus();
+  stage.focus();
   return close;
 }

@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { getByRole, queryByRole, within } from "../support/screen";
+import { getByRole, queryAllByRole, queryByRole, within } from "../support/screen";
 import { openTimeline, POSTS, photo, post, watchXcom } from "../support/timeline";
 import { click, hover, press } from "../support/user";
 
-function viewerPhoto(): HTMLImageElement {
+/** Every photo in the viewer, top to bottom. */
+function viewerPhotos(): HTMLImageElement[] {
   const dialog = getByRole("dialog");
-  const image = within(dialog).getByRole("img", /.+/);
-  return image as HTMLImageElement;
+  return queryAllByRole("img").filter(
+    (image) => dialog.shadowRoot?.contains(image) || dialog.contains(image),
+  ) as HTMLImageElement[];
+}
+
+/** The photo the viewer has scrolled to, which Download and Open act on. */
+function viewerPhoto(): HTMLImageElement {
+  const current = viewerPhotos().find((image) => image.getAttribute("aria-current") === "true");
+  if (!current) throw new Error("No photo is marked as the one on screen");
+  return current;
 }
 
 describe("Opening photos at original size", () => {
@@ -21,6 +30,14 @@ describe("Opening photos at original size", () => {
     expect(xcom.clicks).toBe(0);
   });
 
+  it("shows all of the post's photos at original size in one scrolling column", async () => {
+    await openTimeline();
+
+    click(photo(POSTS.launch.id, 2));
+
+    expect(viewerPhotos().map((image) => image.src)).toEqual(POSTS.launch.originals);
+  });
+
   it("shows which photo of the post is on screen", async () => {
     await openTimeline();
 
@@ -29,7 +46,7 @@ describe("Opening photos at original size", () => {
     expect(within(getByRole("dialog")).text()).toContain("2 / 3");
   });
 
-  it("moves between a post's photos with the arrow keys and j/k, wrapping at the ends", async () => {
+  it("jumps a whole photo at a time with the left/right arrow keys and j/k, stopping at the ends", async () => {
     await openTimeline();
     click(photo(POSTS.launch.id, 1));
 
@@ -38,32 +55,34 @@ describe("Opening photos at original size", () => {
     press("j");
     expect(viewerPhoto().src).toBe(POSTS.launch.originals[2]);
     press("j");
-    expect(viewerPhoto().src).toBe(POSTS.launch.originals[0]);
-    press("k");
     expect(viewerPhoto().src).toBe(POSTS.launch.originals[2]);
-    press("ArrowLeft");
+    press("k");
     expect(viewerPhoto().src).toBe(POSTS.launch.originals[1]);
+    press("ArrowLeft");
+    press("ArrowLeft");
+    expect(viewerPhoto().src).toBe(POSTS.launch.originals[0]);
+    expect(within(getByRole("dialog")).text()).toContain("1 / 3");
   });
 
-  it("steps through photos with the arrows at the screen edges", async () => {
+  it("leaves Up, Down, Space and Page keys to scroll the column normally", async () => {
     await openTimeline();
     click(photo(POSTS.launch.id, 1));
 
-    click(getByRole("button", "Next"));
-    expect(viewerPhoto().src).toBe(POSTS.launch.originals[1]);
-    click(getByRole("button", "Previous"));
-    click(getByRole("button", "Previous"));
-    expect(viewerPhoto().src).toBe(POSTS.launch.originals[2]);
+    for (const key of ["ArrowDown", "ArrowUp", " ", "PageDown", "PageUp"]) {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      document.body.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
   });
 
-  it("has no photo-to-photo controls for a single photo", async () => {
+  it("has no counter or ZIP for a single photo", async () => {
     await openTimeline();
 
     click(photo(POSTS.galaxy.id, 1));
 
     const dialog = within(getByRole("dialog"));
-    expect(dialog.queryByRole("button", /^(Next|Previous)/)).toBeNull();
-    expect(dialog.queryByRole("button", /^Photo \d/)).toBeNull();
+    expect(dialog.text()).not.toContain("1 / 1");
+    expect(dialog.queryByRole("button", /ZIP/)).toBeNull();
   });
 
   it("switches to a light background for transparent photos with b or its button", async () => {
@@ -76,15 +95,6 @@ describe("Opening photos at original size", () => {
     expect(lightBackground().getAttribute("aria-pressed")).toBe("true");
     click(lightBackground());
     expect(lightBackground().getAttribute("aria-pressed")).toBe("false");
-  });
-
-  it("jumps to a photo picked from the filmstrip", async () => {
-    await openTimeline();
-    click(photo(POSTS.launch.id, 1));
-
-    click(getByRole("button", "Photo 3"));
-
-    expect(viewerPhoto().src).toBe(POSTS.launch.originals[2]);
   });
 
   it("keeps keys pressed in the viewer away from x.com's shortcuts", async () => {

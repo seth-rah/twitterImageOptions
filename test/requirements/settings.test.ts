@@ -43,7 +43,7 @@ describe("Settings", () => {
     expect(switchFor("Show toolbar on hover").checked).toBe(true);
     expect(switchFor("Clicking a photo opens the original").checked).toBe(true);
     expect(switchFor("Include photos from quoted posts").checked).toBe(true);
-    expect(switchFor("Load originals in the timeline").checked).toBe(false);
+    expect(switchFor("Load originals in the timeline").checked).toBe(true);
     expect(switchFor("Rewrite copied post links").checked).toBe(true);
     expect(switchFor("Remove tracking parameters").checked).toBe(true);
     expect(choice("Open originals in", "Viewer").checked).toBe(true);
@@ -56,7 +56,7 @@ describe("Settings", () => {
 
     click(switchFor("Load originals in the timeline"));
 
-    await vi.waitFor(() => expect(store.current.swapTimelineImages).toBe(true));
+    await vi.waitFor(() => expect(store.current.swapTimelineImages).toBe(false));
     await vi.waitFor(() => expect(getByRole("status", "Saved")).toBeTruthy());
   });
 
