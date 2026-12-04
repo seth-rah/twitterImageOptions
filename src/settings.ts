@@ -11,6 +11,10 @@ export const FIT_LABELS: Record<FitMode, string> = {
 export const CLICK_ACTIONS = ["viewer", "tabs"] as const;
 export type ClickAction = (typeof CLICK_ACTIONS)[number];
 
+/** The views of a profile's Media tab; x.com opens on videos. */
+export const MEDIA_TAB_VIEWS = ["videos", "photos", "live"] as const;
+export type MediaTabView = (typeof MEDIA_TAB_VIEWS)[number];
+
 export const SHARE_DOMAIN_PRESETS = [
   "fixupx.com",
   "fxtwitter.com",
@@ -25,6 +29,8 @@ export interface Settings {
   clickAction: ClickAction;
   includeQuoted: boolean;
   swapTimelineImages: boolean;
+  mediaTabEnabled: boolean;
+  mediaTabView: MediaTabView;
   viewerFit: FitMode;
   shareEnabled: boolean;
   shareDomain: string;
@@ -40,6 +46,8 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   clickAction: "viewer",
   includeQuoted: true,
   swapTimelineImages: true,
+  mediaTabEnabled: true,
+  mediaTabView: "videos",
   viewerFit: "fit-height",
   shareEnabled: true,
   shareDomain: "fixupx.com",
@@ -55,6 +63,7 @@ export interface SettingsStore {
 const ALLOWED_VALUES: Partial<Record<keyof Settings, readonly string[]>> = {
   clickAction: CLICK_ACTIONS,
   viewerFit: FIT_MODES,
+  mediaTabView: MEDIA_TAB_VIEWS,
 };
 
 /** Builds valid settings from untrusted storage, keeping only known keys with valid values. */

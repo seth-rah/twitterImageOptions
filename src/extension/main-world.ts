@@ -1,4 +1,5 @@
 import { installClipboardRewrite } from "../clipboard-hook";
+import { installResponseCapture, relayResponses } from "../response-capture";
 import { DEFAULT_SETTINGS, type ShareSettings, withDefaults } from "../settings";
 import { SHARE_SETTINGS_ATTRIBUTE } from "./messages";
 
@@ -12,3 +13,4 @@ function currentShareSettings(): ShareSettings {
 }
 
 installClipboardRewrite(window, currentShareSettings);
+installResponseCapture(window, relayResponses(document));

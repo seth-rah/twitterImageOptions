@@ -3,6 +3,8 @@ import {
   type ClickAction,
   FIT_LABELS,
   FIT_MODES,
+  MEDIA_TAB_VIEWS,
+  type MediaTabView,
   type Settings,
   type SettingsStore,
   SHARE_DOMAIN_PRESETS,
@@ -11,6 +13,11 @@ import { rewriteStatusUrl } from "./share-links";
 import { BASE_CSS, h, toast } from "./ui-host";
 
 const CLICK_ACTION_LABELS: Record<ClickAction, string> = { viewer: "Viewer", tabs: "New tabs" };
+const MEDIA_TAB_VIEW_LABELS: Record<MediaTabView, string> = {
+  videos: "Videos",
+  photos: "Photos",
+  live: "Livestreams",
+};
 
 export type SettingsSection = "Images" | "Share links";
 
@@ -68,6 +75,21 @@ export const SETTINGS_FIELDS: readonly SettingsField[] = [
     hint: "Sharper, but uses much more data.",
     section: "Images",
     kind: "switch",
+  },
+  {
+    key: "mediaTabEnabled",
+    label: "Work on profile Media tabs",
+    hint: "Clicking a tile opens every photo of its post.",
+    section: "Images",
+    kind: "switch",
+  },
+  {
+    key: "mediaTabView",
+    label: "Media tab opens on",
+    hint: "When you switch to a profile's Media tab.",
+    section: "Images",
+    kind: "segmented",
+    options: MEDIA_TAB_VIEWS.map((value) => ({ value, label: MEDIA_TAB_VIEW_LABELS[value] })),
   },
   {
     key: "shareEnabled",

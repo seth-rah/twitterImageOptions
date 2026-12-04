@@ -11,10 +11,13 @@ const dist = join(root, "dist");
 const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 const serve = process.argv.includes("--serve");
 const watch = serve || process.argv.includes("--watch");
+// A local test userscript that installs next to the released one and never auto-updates.
+const debug = process.argv.includes("--debug");
 const PLAYGROUND_PORT = 5174;
 
 const NAME = "Twitter Image Options";
 const USERSCRIPT_FILE = "twitter-image-options.user.js";
+const DEBUG_USERSCRIPT_FILE = "twitter-image-options.debug.user.js";
 // Userscript managers poll this and update when @version goes up; release.yml uploads the file.
 const USERSCRIPT_UPDATE_URL = `${pkg.homepage}/releases/latest/download/${USERSCRIPT_FILE}`;
 // Firefox polls this for signed updates; release.yml publishes it next to each signed .xpi.
@@ -37,7 +40,8 @@ function manifest(browser) {
     version: pkg.version,
     description: pkg.description,
     permissions: ["storage", "contextMenus"],
-    host_permissions: ["https://pbs.twimg.com/*"],
+    // pbs: originals; cdn.syndication: posts the page hasn't loaded (public embed API).
+    host_permissions: ["https://pbs.twimg.com/*", "https://cdn.syndication.twimg.com/*"],
     action: { default_title: NAME, default_popup: "options.html" },
     options_ui: { page: "options.html" },
     content_scripts: [
@@ -66,22 +70,25 @@ const USERSCRIPT_GRANTS = [
   "GM_addValueChangeListener",
   "GM_registerMenuCommand",
   "GM_openInTab",
+  "GM_xmlhttpRequest",
   "unsafeWindow",
 ];
 
 const userscriptHeader = [
   "// ==UserScript==",
-  `// @name         ${NAME}`,
-  "// @namespace    twitter-image-options",
+  `// @name         ${debug ? `${NAME} (debug)` : NAME}`,
+  `// @namespace    twitter-image-options${debug ? "-debug" : ""}`,
   `// @version      ${pkg.version}`,
   `// @description  ${pkg.description}`,
   "// @license      MIT",
   `// @homepageURL  ${pkg.homepage}`,
-  `// @downloadURL  ${USERSCRIPT_UPDATE_URL}`,
-  `// @updateURL    ${USERSCRIPT_UPDATE_URL}`,
+  ...(debug
+    ? []
+    : [`// @downloadURL  ${USERSCRIPT_UPDATE_URL}`, `// @updateURL    ${USERSCRIPT_UPDATE_URL}`]),
   ...SITES.map((site) => `// @match        ${site}`),
   ...USERSCRIPT_GRANTS.map((grant) => `// @grant        ${grant}`),
   "// @connect      pbs.twimg.com",
+  "// @connect      cdn.syndication.twimg.com",
   "// @run-at       document-start",
   "// @noframes",
   "// ==/UserScript==",
@@ -111,7 +118,7 @@ const builds = [
   {
     ...shared,
     entryPoints: [join(root, "src/userscript/index.ts")],
-    outfile: join(dist, USERSCRIPT_FILE),
+    outfile: join(dist, debug ? DEBUG_USERSCRIPT_FILE : USERSCRIPT_FILE),
     banner: { js: userscriptHeader },
   },
 ];

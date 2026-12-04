@@ -3,3 +3,4 @@ dist
 coverage
 .claude/settings.local.json
 artifacts
+/notes/

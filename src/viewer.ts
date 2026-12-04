@@ -1,15 +1,24 @@
-import type { Tweet, TweetPhoto } from "./dom";
-import { saveArchive, savePhotos } from "./download";
+import { type ArchivePost, type SavablePhoto, saveArchive, savePhotos } from "./download";
 import { originalUrl } from "./media";
 import { FIT_LABELS, FIT_MODES, type FitMode } from "./settings";
 import { createShadowHost, h, iconButton, isEditable, toast } from "./ui-host";
 
+export interface ViewerPhoto extends SavablePhoto {
+  /** An already-loaded smaller copy shown until the original paints. */
+  preview?: string;
+  alt?: string;
+}
+
 export interface ViewerOptions {
-  tweet: Tweet;
-  photos: readonly TweetPhoto[];
+  post: ArchivePost;
+  photos: readonly ViewerPhoto[];
   startIndex: number;
   fit: FitMode;
+  /** A status message shown when the viewer opens. */
+  notice?: string | undefined;
   openTab(url: string): void;
+  /** Opens the post itself, in this tab or a new background one. */
+  openPost(newTab: boolean): void;
 }
 
 const IDLE_AFTER_MS = 2000;
@@ -68,7 +77,7 @@ const VIEWER_CSS = `
 
 /** A scrolling overlay with every photo of a post at original size. Returns a function that closes it. */
 export function openViewer(options: ViewerOptions): () => void {
-  const { tweet, photos, openTab } = options;
+  const { post, photos, openTab, openPost } = options;
   const multiple = photos.length > 1;
   const state = {
     index: Math.min(Math.max(options.startIndex, 0), photos.length - 1),
@@ -80,10 +89,10 @@ export function openViewer(options: ViewerOptions): () => void {
     h("img", {
       class: "photo",
       src: originalUrl(item.media),
-      alt: item.img.alt.trim() || `Photo ${index + 1} of ${photos.length}`,
+      alt: item.alt || `Photo ${index + 1} of ${photos.length}`,
       draggable: "false",
-      // The timeline's already-loaded copy fills the frame until the original paints over it.
-      style: `background-image: url("${item.img.currentSrc || item.img.src}")`,
+      // The page's already-loaded copy fills the frame until the original paints over it.
+      style: item.preview ? `background-image: url("${item.preview}")` : false,
     }),
   );
   const stage = h("div", { class: "stage", tabindex: "-1" }, ...images);
@@ -92,8 +101,27 @@ export function openViewer(options: ViewerOptions): () => void {
   const backdropButton = iconButton("contrast", "Light background (B)", () => toggleBackdrop());
   backdropButton.setAttribute("aria-pressed", "false");
 
-  const download = () => run(savePhotos([photos[state.index] as TweetPhoto]), "Downloading…");
-  const archive = () => run(saveArchive(tweet, photos), "Preparing ZIP…");
+  const download = () => run(savePhotos([photos[state.index] as ViewerPhoto]), "Downloading…");
+  const archive = () => run(saveArchive(post, photos), "Preparing ZIP…");
+  const postButton = iconButton("post", "Open post (P)", (event) =>
+    openPost(event.ctrlKey || event.metaKey),
+  );
+  // Middle-click opens a new tab. Firefox starts autoscroll on a middle press and then never
+  // sends auxclick, so the press is claimed on mousedown and acted on at mouseup.
+  let middlePressed = false;
+  postButton.addEventListener("mousedown", (event) => {
+    if (event.button !== 1) return;
+    event.preventDefault();
+    middlePressed = true;
+  });
+  postButton.addEventListener("mouseup", (event) => {
+    if (event.button !== 1 || !middlePressed) return;
+    middlePressed = false;
+    openPost(true);
+  });
+  postButton.addEventListener("mouseleave", () => {
+    middlePressed = false;
+  });
 
   const bar = h(
     "div",
@@ -104,8 +132,9 @@ export function openViewer(options: ViewerOptions): () => void {
     backdropButton,
     iconButton("download", "Download (D)", download),
     multiple && iconButton("archive", "Download ZIP (Z)", archive),
+    postButton,
     iconButton("external", "Open original in new tab", () =>
-      openTab(originalUrl((photos[state.index] as TweetPhoto).media)),
+      openTab(originalUrl((photos[state.index] as ViewerPhoto).media)),
     ),
     h("span", { class: "divider" }),
     iconButton("close", "Close (Esc)", () => close()),
@@ -117,7 +146,7 @@ export function openViewer(options: ViewerOptions): () => void {
       class: "tio viewer",
       role: "dialog",
       "aria-modal": "true",
-      "aria-label": `Photos from @${tweet.user}`,
+      "aria-label": `Photos from @${post.user}`,
       tabindex: "-1",
     },
     stage,
@@ -216,6 +245,7 @@ export function openViewer(options: ViewerOptions): () => void {
     f: cycleFit,
     b: toggleBackdrop,
     d: download,
+    p: () => openPost(false),
     ...(multiple ? { z: archive } : {}),
   };
   function onKeyDown(event: KeyboardEvent): void {
@@ -231,7 +261,11 @@ export function openViewer(options: ViewerOptions): () => void {
   document.documentElement.style.overflow = "hidden";
   window.addEventListener("keydown", onKeyDown, true);
 
+  let closed = false;
   function close(): void {
+    // The app closes any open viewer before opening another or navigating, so this runs twice.
+    if (closed) return;
+    closed = true;
     window.removeEventListener("keydown", onKeyDown, true);
     clearTimeout(idleTimer);
     document.documentElement.style.overflow = previousOverflow;
@@ -242,5 +276,6 @@ export function openViewer(options: ViewerOptions): () => void {
   applyFit();
   wake();
   stage.focus();
+  if (options.notice) toast(viewer, options.notice);
   return close;
 }

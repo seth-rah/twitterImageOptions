@@ -16,6 +16,20 @@ export function click(element: Element, modifiers: Partial<MouseEventInit> = {})
   );
 }
 
+/**
+ * A middle-button press and release, as Firefox sends it: unless the page cancels the press,
+ * Firefox starts autoscroll and sends no auxclick.
+ */
+export function middleClick(element: Element): void {
+  const send = (type: string) =>
+    element.dispatchEvent(
+      new MouseEvent(type, { bubbles: true, cancelable: true, composed: true, button: 1 }),
+    );
+  const autoscroll = send("mousedown");
+  send("mouseup");
+  if (!autoscroll) send("auxclick");
+}
+
 export function rightClick(element: Element): void {
   element.dispatchEvent(
     new MouseEvent("contextmenu", { bubbles: true, cancelable: true, composed: true, button: 2 }),

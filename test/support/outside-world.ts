@@ -53,6 +53,45 @@ export async function bytesOf(blob: Blob): Promise<Uint8Array> {
   return new Uint8Array(await blob.arrayBuffer());
 }
 
+/**
+ * Twitter's page as page-world scripts see it: it receives its API responses through `fetch` or
+ * `XMLHttpRequest`, and `receive` plays one such response through whichever is asked for.
+ */
+export function fakeTwitterPage() {
+  const served = new Map<string, string>();
+  class XMLHttpRequest extends EventTarget {
+    responseURL = "";
+    responseType = "";
+    responseText = "";
+    open(_method: string, url: string): void {
+      this.responseURL = url;
+    }
+    send(): void {
+      this.responseText = served.get(this.responseURL) ?? "";
+      queueMicrotask(() => this.dispatchEvent(new Event("load")));
+    }
+  }
+  const page = {
+    fetch: async (input: string) => new Response(served.get(input) ?? ""),
+    XMLHttpRequest,
+  } as unknown as Window & typeof globalThis;
+
+  return {
+    page,
+    async receive(url: string, body: string, via: "fetch" | "xhr" = "fetch"): Promise<void> {
+      served.set(url, body);
+      if (via === "fetch") {
+        await (await page.fetch(url)).text();
+      } else {
+        const request = new page.XMLHttpRequest();
+        request.open("GET", url);
+        request.send();
+      }
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    },
+  };
+}
+
 /** A stand-in for the browser window as page scripts see it, recording what reaches the clipboard. */
 export function fakePageWindow({ canShare = true } = {}) {
   const written: string[] = [];

@@ -88,6 +88,7 @@ const ICON_PATHS = {
   fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
   external: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
   contrast: "M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18",
+  post: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z",
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;
@@ -131,7 +132,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 export function iconButton(
   name: IconName,
   label: string,
-  onClick: () => void,
+  onClick: (event: MouseEvent) => void,
   text?: string,
 ): HTMLButtonElement {
   return h(
@@ -143,7 +144,7 @@ export function iconButton(
       "aria-label": label,
       onclick: (event: Event) => {
         event.stopPropagation();
-        onClick();
+        onClick(event as MouseEvent);
       },
     },
     icon(name),

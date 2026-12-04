@@ -10,6 +10,7 @@ const ROLE_SELECTORS: Record<string, string> = {
   radio: 'input[type="radio"]',
   textbox: 'input[type="text"], textarea',
   img: "img",
+  link: 'a[href], [role="link"]',
 };
 
 function* roots(root: Document | ShadowRoot = document): Generator<Document | ShadowRoot> {

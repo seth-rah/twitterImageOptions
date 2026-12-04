@@ -1,25 +1,35 @@
 import {
   findPost,
   findTweet,
+  gridPhotoFrom,
+  isMediaTab,
   isPostPage,
   MEDIA_IMG,
+  mediaTabLinkFrom,
+  mediaTabViewPath,
   type Post,
   photoLinkFrom,
   photosToShow,
   type Tweet,
   type TweetPhoto,
+  tweetText,
 } from "./dom";
-import { saveArchive, saveMedia, savePhotos } from "./download";
+import { type ArchivePost, saveArchive, saveMedia, savePhotos } from "./download";
 import { originalUrl, parseMediaUrl } from "./media";
+import { loadPost, type PostData } from "./post-data";
 import { type ClickAction, DEFAULT_SETTINGS, type Settings, type SettingsStore } from "./settings";
 import { rewriteStatusUrl } from "./share-links";
 import { createToolbar } from "./toolbar";
 import { isEditable } from "./ui-host";
-import { openViewer } from "./viewer";
+import { openViewer, type ViewerPhoto } from "./viewer";
 
 export interface Platform {
   store: SettingsStore;
   openTabs(urls: string[]): void;
+  /** GET a URL the page isn't allowed to read itself (cross-origin); resolves to the body text. */
+  fetchCrossOrigin(url: string): Promise<string>;
+  /** A post seen in Twitter's own API responses (see `installResponseCapture`), if any. */
+  knownPost(tweetId: string): PostData | undefined;
 }
 
 export interface App {
@@ -34,6 +44,24 @@ function reportFailure(error: unknown): void {
   console.error("[twitter-image-options]", error);
 }
 
+function postOf(tweet: Tweet): ArchivePost {
+  return { user: tweet.user, tweetId: tweet.tweetId, text: tweetText(tweet) };
+}
+
+/** A photo on the page, with its already-loaded copy and alt text for the viewer. */
+function viewerPhoto(photo: TweetPhoto): ViewerPhoto {
+  return { ...photo, preview: photo.img.currentSrc || photo.img.src, alt: photo.img.alt.trim() };
+}
+
+/**
+ * Goes to an x.com path inside the page, as x.com's own links do: its router renders whatever URL
+ * a popstate leaves, and the page the user was on stays in history for Back.
+ */
+function navigateInPage(path: string): void {
+  history.pushState(null, "", path);
+  window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
+}
+
 export async function start(platform: Platform): Promise<App> {
   let settings: Settings = { ...DEFAULT_SETTINGS };
   let hoveredArticle: Element | null = null;
@@ -41,29 +69,65 @@ export async function start(platform: Platform): Promise<App> {
   let closeViewer: (() => void) | null = null;
 
   const toolbar = createToolbar({
-    open: (tweet, photos) => openPhotos(tweet, photos, 0, settings.clickAction),
+    open: (tweet, photos) =>
+      openPhotos(postOf(tweet), photos.map(viewerPhoto), 0, settings.clickAction),
     download: (_tweet, photos) => savePhotos(photos).catch(reportFailure),
-    archive: (tweet, photos) => saveArchive(tweet, photos).catch(reportFailure),
+    archive: (tweet, photos) => saveArchive(postOf(tweet), photos).catch(reportFailure),
   });
 
   function openPhotos(
-    tweet: Tweet,
-    photos: TweetPhoto[],
+    post: ArchivePost,
+    photos: ViewerPhoto[],
     startIndex: number,
     action: ClickAction,
+    notice?: string,
   ): void {
     if (action === "tabs") {
       platform.openTabs(photos.map((photo) => originalUrl(photo.media)));
       return;
     }
     toolbar.hide();
+    closeViewer?.();
     closeViewer = openViewer({
-      tweet,
+      post,
       photos,
       startIndex,
       fit: settings.viewerFit,
+      notice,
       openTab: (url) => platform.openTabs([url]),
+      openPost: (newTab) => {
+        const path = `/${post.user}/status/${post.tweetId}`;
+        if (newTab) {
+          platform.openTabs([`https://x.com${path}`]);
+          return;
+        }
+        closeViewer?.();
+        // A page load would put the author's profile under the post in history (x.com does that
+        // on a fresh load), so Back would skip the page the user was on.
+        navigateInPage(path);
+      },
     });
+  }
+
+  /** A Media tab tile shows one photo; load the whole post and open all of it. */
+  function openTile(tile: TweetPhoto, action: ClickAction): void {
+    loadPost(tile.tweetId, platform).then(
+      ({ user, tweetId, text, photos }) => {
+        if (stopped) return;
+        const all = photos.map((media, i) =>
+          media.id === tile.media.id
+            ? { ...viewerPhoto(tile), index: i + 1, media }
+            : { user, tweetId, index: i + 1, media },
+        );
+        openPhotos({ user, tweetId, text }, all, tile.index - 1, action);
+      },
+      (error: unknown) => {
+        reportFailure(error);
+        if (stopped) return;
+        const post = { user: tile.user, tweetId: tile.tweetId, text: "" };
+        openPhotos(post, [viewerPhoto(tile)], 0, action, "Couldn't load the rest of this post");
+      },
+    );
   }
 
   /** The photos to show for a post; a clicked quoted photo brings its own post's photos. */
@@ -82,8 +146,37 @@ export async function start(platform: Platform): Promise<App> {
   }
 
   function onClick(event: MouseEvent): void {
-    if (!settings.enabled || !settings.clickOpensViewer || event.button !== 0) return;
+    if (!settings.enabled || event.button !== 0) return;
     if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+    // Switching to a profile's Media tab opens the view picked in settings. On the tab itself its
+    // own view links stay x.com's, so the default view is still a click away.
+    const mediaTab =
+      settings.mediaTabView !== "videos" && !event.altKey && !isMediaTab(location.pathname)
+        ? mediaTabLinkFrom(event.target)
+        : null;
+    if (mediaTab) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      navigateInPage(mediaTabViewPath(mediaTab, settings.mediaTabView));
+      return;
+    }
+
+    if (!settings.clickOpensViewer) return;
+    const otherAction: ClickAction = settings.clickAction === "viewer" ? "tabs" : "viewer";
+    const action = event.altKey ? otherAction : settings.clickAction;
+
+    const tile =
+      settings.mediaTabEnabled && isMediaTab(location.pathname)
+        ? gridPhotoFrom(event.target)
+        : null;
+    if (tile) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      openTile(tile, action);
+      return;
+    }
+
     const link = photoLinkFrom(event.target);
     const tweet = findTweet(link);
     const clicked = tweet?.photos.find((photo) => photo.link === link);
@@ -93,13 +186,7 @@ export async function start(platform: Platform): Promise<App> {
     event.preventDefault();
     event.stopImmediatePropagation();
     const photos = photosFor(tweet, clicked);
-    const otherAction: ClickAction = settings.clickAction === "viewer" ? "tabs" : "viewer";
-    openPhotos(
-      tweet,
-      photos,
-      photos.indexOf(clicked),
-      event.altKey ? otherAction : settings.clickAction,
-    );
+    openPhotos(postOf(tweet), photos.map(viewerPhoto), photos.indexOf(clicked), action);
   }
 
   function onKeyDown(event: KeyboardEvent): void {
@@ -109,7 +196,7 @@ export async function start(platform: Platform): Promise<App> {
     const tweet = findTweet(document.activeElement) ?? findTweet(hoveredArticle);
     if (!tweet) return;
     event.preventDefault();
-    openPhotos(tweet, photosFor(tweet), 0, settings.clickAction);
+    openPhotos(postOf(tweet), photosFor(tweet).map(viewerPhoto), 0, settings.clickAction);
   }
 
   /** Ctrl+C with nothing selected copies the link of the focused or hovered post. */

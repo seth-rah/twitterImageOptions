@@ -13,6 +13,7 @@
     "dev": "node build.mjs --watch",
     "playground": "node build.mjs --serve",
     "build": "node build.mjs",
+    "build:debug": "node build.mjs --debug",
     "package": "node build.mjs && web-ext build --source-dir dist/chrome --artifacts-dir artifacts --filename twitter-image-options-chrome-{version}.zip --overwrite-dest && web-ext build --source-dir dist/firefox --artifacts-dir artifacts --filename twitter-image-options-firefox-{version}.zip --overwrite-dest && node -e \"require('node:fs').copyFileSync('dist/twitter-image-options.user.js','artifacts/twitter-image-options.user.js')\"",
     "test": "vitest run",
     "fix": "biome check --write .",

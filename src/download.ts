@@ -1,5 +1,5 @@
 import { strToU8, type Zippable, zipSync } from "fflate";
-import { type Tweet, type TweetPhoto, tweetText } from "./dom";
+import type { TweetPhoto } from "./dom";
 import { archiveBaseName, imageFilename, type MediaRef, originalUrl, tweetDate } from "./media";
 
 const BLOB_URL_LIFETIME_MS = 30_000;
@@ -28,11 +28,14 @@ export async function saveMedia(media: MediaRef, filename: string): Promise<void
   saveBlob(await fetchOriginal(media), filename);
 }
 
-export function photoFilename(photo: TweetPhoto): string {
+/** A photo to save: which post it belongs to, its place in it, and the media itself. */
+export type SavablePhoto = Pick<TweetPhoto, "user" | "tweetId" | "index" | "media">;
+
+export function photoFilename(photo: SavablePhoto): string {
   return imageFilename({ ...photo, format: photo.media.format });
 }
 
-export async function savePhotos(photos: readonly TweetPhoto[]): Promise<void> {
+export async function savePhotos(photos: readonly SavablePhoto[]): Promise<void> {
   await Promise.all(photos.map((photo) => saveMedia(photo.media, photoFilename(photo))));
 }
 
@@ -67,16 +70,19 @@ export function buildArchive(
   return zipSync(files, { level: 0 });
 }
 
-export async function saveArchive(tweet: Tweet, photos: readonly TweetPhoto[]): Promise<void> {
+export async function saveArchive(
+  post: ArchivePost,
+  photos: readonly SavablePhoto[],
+): Promise<void> {
   const images = await Promise.all(
     photos.map(async (photo) => {
       const bytes = new Uint8Array(await (await fetchOriginal(photo.media)).arrayBuffer());
       return [photoFilename(photo), bytes] as const;
     }),
   );
-  const zipped = buildArchive({ ...tweet, text: tweetText(tweet) }, images);
+  const zipped = buildArchive(post, images);
   saveBlob(
     new Blob([zipped], { type: "application/zip" }),
-    `${archiveBaseName(tweet.user, tweet.tweetId)}.zip`,
+    `${archiveBaseName(post.user, post.tweetId)}.zip`,
   );
 }
