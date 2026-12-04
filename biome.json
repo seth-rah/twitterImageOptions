@@ -1,0 +1,65 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": ["**", "!test/fixtures"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "suspicious": {
+        "noExplicitAny": "error"
+      },
+      "style": {
+        "noNonNullAssertion": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/*.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["./extension/**", "./userscript/**"],
+                    "message": "Shared modules stay platform-neutral; pass platform behaviour in through Platform or SettingsStore."
+                  }
+                ]
+              }
+            },
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "chrome": "Shared modules stay platform-neutral; pass platform behaviour in through Platform or SettingsStore.",
+                  "browser": "Shared modules stay platform-neutral; pass platform behaviour in through Platform or SettingsStore.",
+                  "unsafeWindow": "Shared modules stay platform-neutral; pass platform behaviour in through Platform or SettingsStore.",
+                  "exportFunction": "Shared modules stay platform-neutral; pass platform behaviour in through Platform or SettingsStore.",
+                  "GM_getValue": "Shared modules stay platform-neutral; pass platform behaviour in through Platform or SettingsStore.",
+                  "GM_setValue": "Shared modules stay platform-neutral; pass platform behaviour in through Platform or SettingsStore.",
+                  "GM_addValueChangeListener": "Shared modules stay platform-neutral; pass platform behaviour in through Platform or SettingsStore.",
+                  "GM_registerMenuCommand": "Shared modules stay platform-neutral; pass platform behaviour in through Platform or SettingsStore.",
+                  "GM_openInTab": "Shared modules stay platform-neutral; pass platform behaviour in through Platform or SettingsStore."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
