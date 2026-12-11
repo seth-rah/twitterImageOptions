@@ -24,7 +24,7 @@
     "pre-commit": "npm run verify"
   },
   "dependencies": {
-    "fflate": "^0.8.3"
+    "fflate": "^0.8.4"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
